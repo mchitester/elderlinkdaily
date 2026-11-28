@@ -12,14 +12,14 @@ h2{font-size:1.1rem;margin:0 0 10px}ol{margin:0;padding-left:22px;line-height:1.
 .months{display:flex;gap:10px}.months label{flex:1;display:flex;gap:8px;align-items:center;justify-content:center;padding:14px;border-radius:14px;background:#fff;box-shadow:0 0 0 2px #d8cdb4;font-weight:700}
 .months input:checked+span{color:var(--green)}img{width:100%;border-radius:14px;margin-top:10px}.msg{text-align:center;font-weight:600;min-height:1.4em;margin-top:8px}.hidden{display:none}
 </style></head><body><div class="wrap">
-<h1>🗓️ Send the Activity Calendar</h1><div class="sub" id="who">Loading…</div>
+<h1>🗓️ Send the Calendar &amp; Newsletter</h1><div class="sub" id="who">Loading…</div>
 <div class="card"><h2>📸 Tips for a clean photo</h2><ol>
 <li>Lay the calendar <b>flat</b> on a table and smooth out the folds.</li>
 <li>Stand <b>right above it</b> and hold the phone flat and level, not at an angle.</li>
 <li>Get the <b>whole page</b> in the picture, with a little table showing around the edges.</li>
 <li>Use <b>good light</b>, like near a window. Turn off the flash and keep your shadow and fingers off the page.</li>
 <li>Check that the small print is <b>sharp</b> when you zoom in. If it’s blurry, take it again.</li></ol></div>
-<div class="card" id="main"><h2>Which month is it?</h2><div class="months" id="months"></div>
+<div class="card" id="main"><h2>What are you sending?</h2><div class="months" id="kinds"><label><input type="radio" name="k" value="cal" checked><span>🗓️ Activity calendar</span></label><label><input type="radio" name="k" value="nl"><span>📰 Newsletter</span></label></div><h2 style="margin-top:18px">Which month is it?</h2><div class="months" id="months"></div>
 <input type="file" id="file" accept="image/*" capture="environment" class="hidden">
 <button class="big cam" id="camBtn">📷 Take the photo</button>
 <img id="prev" class="hidden" alt=""><div id="after" class="hidden"><button class="big send" id="sendBtn">✔ Send it</button><button class="big alt" id="againBtn">↺ Take it again</button></div>
@@ -41,13 +41,14 @@ $('file').onchange=async()=>{const f=$('file').files[0];if(!f)return;$('msg').te
   blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.85));$('prev').src=URL.createObjectURL(blob);$('prev').classList.remove('hidden');$('after').classList.remove('hidden');$('camBtn').classList.add('hidden');
   $('msg').textContent='Zoom in to check the small print is sharp, then tap Send.'};
 $('sendBtn').onclick=async()=>{if(!blob)return;const m=document.querySelector('input[name=m]:checked').value;$('sendBtn').disabled=true;$('msg').textContent='Sending…';
-  try{const r=await fetch(`/fac-photo?f=${F}&m=${m}&u=${encodeURIComponent(U)}`,{method:'POST',headers:{'Content-Type':'image/jpeg'},body:blob}).then(r=>r.json());if(!r.ok)throw 0;
-    $('main').innerHTML='<h2 style="text-align:center">✔ Thank you!</h2><p style="text-align:center">The calendar is in. Everyone using Elder Link Daily at '+name+' can see it now, and the reminders will be set up shortly.</p>'}
+  try{const r=await fetch(`/fac-photo?f=${F}&m=${m}&k=${document.querySelector('input[name=k]:checked').value}&u=${encodeURIComponent(U)}`,{method:'POST',headers:{'Content-Type':'image/jpeg'},body:blob}).then(r=>r.json());if(!r.ok)throw 0;
+    const isNl=document.querySelector('input[name=k]:checked').value==='nl';
+    $('main').innerHTML='<h2 style="text-align:center">✔ Thank you!</h2><p style="text-align:center">'+(isNl?'The newsletter is in. Birthdays, special events and the Resident of the Month will show up in Elder Link Daily at '+name+' shortly.':'The calendar is in. Everyone using Elder Link Daily at '+name+' can see it now, and the reminders will be set up shortly.')+'</p><button class="big alt" onclick="location.reload()">'+(isNl?'🗓️ Send the calendar too':'📰 Send the newsletter too')+'</button>'}
   catch(e){$('msg').textContent='That didn’t go through. Check the internet and tap Send again.';$('sendBtn').disabled=false}};
 $('icsBtn').onclick=()=>{const link=location.href,d=new Date(now.getFullYear(),now.getMonth(),25,10,0),p=n=>String(n).padStart(2,'0');
   const dt=`${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}T100000`;
   const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Elder Link Daily//EN','BEGIN:VEVENT','UID:eld-cal-'+F+'@elderlinkdaily.com','DTSTAMP:'+dt,'DTSTART:'+dt,'DTEND:'+dt.replace('T100000','T101500'),
-    'RRULE:FREQ=MONTHLY;BYMONTHDAY=25','SUMMARY:Send '+(name||'the')+' activity calendar to Elder Link','DESCRIPTION:Take a photo of next month\'s activity calendar: '+link,'URL:'+link,
+    'RRULE:FREQ=MONTHLY;BYMONTHDAY=25','SUMMARY:Send '+(name||'the')+' activity calendar to Elder Link','DESCRIPTION:Take a photo of next month\'s activity calendar and newsletter: '+link,'URL:'+link,
     'BEGIN:VALARM','TRIGGER:PT0M','ACTION:DISPLAY','DESCRIPTION:Send the activity calendar','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar'}));a.download='calendar-reminder.ics';document.body.append(a);a.click();a.remove()};
 </script></body></html>

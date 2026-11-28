@@ -204,7 +204,13 @@ async function facRoute(request, env, url) {
   if (p === '/fac-events') {
     const ev = await env.VOICE.get(`fac:${f}:${m}`, 'json');
     const ph = await env.VOICE.get(`facph:${f}:${m}`, 'json');
-    return J({ events: ev ? ev.events : null, photo: !!ph, photoAt: ph && ph.at });
+    const nl = await env.VOICE.get(`facnl:${f}:${m}`, 'json');
+    return J({ events: ev ? ev.events : null, photo: !!ph, photoAt: ph && ph.at, nl: nl || null });
+  }
+  if (p === '/fac-rotm' && request.method === 'GET') {
+    const v = await env.VOICE.get(`facrotm:${f}:${m}`, 'arrayBuffer');
+    if (!v) return new Response('none', { status: 404 });
+    return new Response(v, { headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=3600' } });
   }
   if (p === '/fac-photo' && request.method === 'GET') {
     const r = await env.VOICE.getWithMetadata(`facimg:${f}:${m}`, 'arrayBuffer');
@@ -216,7 +222,7 @@ async function facRoute(request, env, url) {
   const admin = await adminOk(url);
   if (p === '/fac-ukey' && admin) { await env.VOICE.put('facuk:' + f, await sha(url.searchParams.get('u') || '')); return J({ ok: true }); }
   if (p === '/fac-info') { const uk = await env.VOICE.get('facuk:' + f); if (!uk || uk !== await sha(url.searchParams.get('u') || '')) return J({ ok: false }, 403); const fl = (await facList(env)).find(x => x.id === f); return J({ ok: true, name: fl ? fl.name : f }); }
-  const upOk = p === '/fac-photo' && f && (await env.VOICE.get('facuk:' + f)) === await sha(url.searchParams.get('u') || 'x');
+  const upOk = (p === '/fac-photo') && f && (await env.VOICE.get('facuk:' + f)) === await sha(url.searchParams.get('u') || 'x');
   if (!admin && !upOk && !await hhCheck(env, hh, url.searchParams.get('hk') || '')) return J({ ok: false }, 403);
   if (p === '/fac-add' && request.method === 'POST') {
     const name = (url.searchParams.get('name') || '').trim().slice(0, 60), city = (url.searchParams.get('city') || '').trim().slice(0, 40);
@@ -228,11 +234,19 @@ async function facRoute(request, env, url) {
   if (p === '/fac-photo' && request.method === 'POST') {
     if (!/^\d{4}-\d{2}$/.test(m) || !f) return J({ ok: false }, 400);
     const buf = await request.arrayBuffer(); if (buf.byteLength < 10000 || buf.byteLength > 8e6) return J({ ok: false, why: 'size' }, 400);
-    await env.VOICE.put(`facimg:${f}:${m}`, buf);
-    await env.VOICE.put(`facph:${f}:${m}`, JSON.stringify({ at: Date.now(), by: hh || (upOk ? 'upload-link' : 'admin') }));
-    const q = (await env.VOICE.get('facq', 'json')) || []; if (!q.some(x => x.f === f && x.m === m)) q.push({ f, m, at: Date.now() }); await env.VOICE.put('facq', JSON.stringify(q));
+    const isNl = url.searchParams.get('k') === 'nl';
+    if (isNl) await env.VOICE.put(`facnlimg:${f}:${m}`, buf);
+    else { await env.VOICE.put(`facimg:${f}:${m}`, buf);
+      await env.VOICE.put(`facph:${f}:${m}`, JSON.stringify({ at: Date.now(), by: hh || (upOk ? 'upload-link' : 'admin') })); }
+    const q = (await env.VOICE.get('facq', 'json')) || []; const kk = isNl ? 'nl' : 'cal'; if (!q.some(x => x.f === f && x.m === m && (x.k || 'cal') === kk)) q.push({ f, m, k: kk, at: Date.now() }); await env.VOICE.put('facq', JSON.stringify(q));
     return J({ ok: true });
   }
+  if (p === '/fac-nl-set' && request.method === 'POST' && admin) {
+    const body = JSON.parse(await request.text()); body.at = Date.now(); await env.VOICE.put(`facnl:${f}:${m}`, JSON.stringify(body));
+    const q = ((await env.VOICE.get('facq', 'json')) || []).filter(x => !(x.f === f && x.m === m && x.k === 'nl')); await env.VOICE.put('facq', JSON.stringify(q));
+    return J({ ok: true });
+  }
+  if (p === '/fac-rotm-set' && request.method === 'POST' && admin) { await env.VOICE.put(`facrotm:${f}:${m}`, await request.arrayBuffer()); return J({ ok: true }); }
   if (p === '/fac-events-set' && request.method === 'POST' && admin) {
     const body = JSON.parse(await request.text()); await env.VOICE.put(`fac:${f}:${m}`, JSON.stringify({ events: body.events, at: Date.now() }));
     const q = ((await env.VOICE.get('facq', 'json')) || []).filter(x => !(x.f === f && x.m === m)); await env.VOICE.put('facq', JSON.stringify(q));
