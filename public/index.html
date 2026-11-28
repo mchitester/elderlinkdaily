@@ -573,19 +573,19 @@ function localView(kind){beep('tap');const c=kind==='news'?localCity():oldCity()
   const isOld=kind==='hist'&&oldSrc()===localOld&&localOld;
   const box=h('div',{class:'card-box',style:'max-width:760px;margin:10px auto;padding:22px'});body.append(box);
   const list=()=>kind==='news'?(localData&&localData.news)||[]:oldList();
-  const key='localIdx_'+kind+(isOld?'_old':'');let i=store.get(key,0);
+  const key='localIdx_'+kind+(isOld?'_old':'');let i=store.get(key,0),first=true;
   const draw=()=>{const L=list();box.innerHTML='';
     if(!L.length){box.append(h('div',{class:'msg'},localData?(kind==='news'?`No happy news from ${c} this week. Try “Long ago” instead!`:'No old stories found yet.'):'Loading…'));return}
     i=i%L.length;const it=L[i];store.set(key,(i+1)%L.length);
     const head=kind==='news'?`🏠 ${c} news${it.src?' · '+it.src:''}`:it.kind==='crime'?`🔎 True crime from ${c} · ${i+1} of ${L.length}`:it.kind==='pandemic'?`🩺 When sickness came to town · ${i+1} of ${L.length}`:`🕰️ ${isOld?(it.kind==='place'?'Your old neighborhood':`Old ${c}`):(it.kind==='place'?'A place near you':'Your town’s history')} · ${i+1} of ${L.length}`;
-    const intro=isOld&&i===0?`You used to live in ${c}, ${N()}. Let’s take a trip back. `:'';
-    const txt=intro+it.t+'. '+(it.b||'');
+    const intro=isOld&&i===0?`Let’s take a trip back in time, ${N()}!`:kind==='news'&&first?`Here’s some news from around town, ${N()}!`:it.kind==='crime'?`Here’s a true crime story from long ago!`:it.kind==='pandemic'?`Here’s a story from the days when sickness came to town.`:'';first=false;
+    const txt=(intro?intro+' ':'')+it.t+'. '+(it.b||'');
     box.append(h('div',{class:'nh'},head),
       h('div',{style:'margin:8px 0;font-size:1.6rem;font-weight:700;font-family:var(--serif,Georgia,serif);line-height:1.25'},it.t),h('p',{class:'nb',style:'font-size:1.25rem;line-height:1.5'},it.b||''),
       isOld?h('div',{class:'msg small',style:'margin:6px 0'},'💬 Do you remember this place? Tell someone about it!'):null,
       h('div',{class:'row',style:'justify-content:flex-start;gap:10px'},
         h('button',{class:'btn good',style:'min-height:56px',onclick:()=>{i=(i+1)%L.length;beep('tap');draw()}},'Next story ›'),speakBtn(()=>txt)));
-    setTimeout(()=>{if(box.isConnected)say(txt)},500);statAdd('local')};
+    setTimeout(()=>{if(box.isConnected)sayParts(intro,it.t+'. '+(it.b||''))},500);statAdd('local')};
   draw();if(!localData)localLoad(draw);
   body.append(h('div',{class:'row'},h('button',{class:'btn alt',onclick:()=>home('play')},'🎲 Time to play ›')))}
 
@@ -605,7 +605,7 @@ const GAMES=[
  {t:'Left Right Center',d:'Roll the dice and pass the chips',ic:'🎲',fn:()=>lrc()},
  {t:'Whodunit',d:'Listen to the clues and solve the case',ic:'🕵️',fn:()=>whodunit()},
 ];
-const APP_VERSION='10.1',APP_DATE='November 27, 2026';
+const APP_VERSION='10.2',APP_DATE='November 27, 2026';
 let homeTab='today';
 function home(tab){if(typeof tab==='string')homeTab=tab;stopTimers();inGame=false;document.querySelectorAll('.ov').forEach(o=>o.remove());if(!S.name.trim())return welcome();app.innerHTML='';
   const hr=new Date().getHours();const g=hr<12?'Good morning':hr<17?'Good afternoon':'Good evening';
@@ -1251,6 +1251,9 @@ function voicePause(){try{if(lvBusy&&lvAud)lvAud.pause();else speechSynthesis.pa
 function voiceResume(){try{if(lvBusy&&lvAud)lvAud.play();else speechSynthesis.resume()}catch(e){}}
 function speakNow(t){if(!canSpeak&&!lvUse())return;voiceSay(t);return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(String(t).replace(/[⭐👪💡📰🪑❓💧]/gu,''));u.rate=.88;u.lang='en-US';setVoice(u);speechSynthesis.speak(u)}catch(e){}}
 function say(t){if(S.speak)speakNow(t)}
+/* say pieces one after another, so fixed lines can use Laurie's real recordings */
+function sayParts(...a){a=a.filter(Boolean);if(!S.speak||!a.length)return;if(!canSpeak&&!lvUse())return;const go=i=>{if(i<a.length)voiceSay(a[i],{onend:()=>go(i+1)})};go(0)}
+const SONS=['Bill','Bob','David','Marty','Ricky'];
 function stopSay(){lvStop();try{canSpeak&&speechSynthesis.cancel()}catch(e){}}
 function speakBtn(t){if(!canSpeak&&!lvUse())return null;return h('button',{class:'btn alt',style:'min-height:52px;font-size:.95rem',onclick:()=>speakNow(typeof t==='function'?t():t)},'🔊 Read to me')}
 
@@ -2031,7 +2034,7 @@ function whodunit(){const body=frame('Whodunit');const done=store.get('mystDone'
     h('div',{style:'font-size:1.4rem;margin:18px 0 6px'},'📁 Today’s case:'),h('div',{style:'font-size:1.6rem;font-weight:700'},st.t),
     h('div',{class:'msg small',style:'margin-top:8px'},'Listen for the clues, then pick who did it.'),
     h('button',{class:'btn good',style:'min-height:72px;font-size:1.5rem;margin-top:18px;padding:0 34px',onclick:()=>{beep('tap');storyShow(st);const t=setInterval(()=>{if(!document.querySelector('.exlayer')){clearInterval(t);if(body.isConnected)whodunit()}},700);timers.push(t)}},'🔍 Open the case')));
-  say(`Detective ${N()}, you have a new case. ${st.t}. Tap open the case when you’re ready.`)}
+  sayParts(`Detective ${N()}, you have a new case!`,st.t+'.',`Tap “Open the case” when you’re ready.`)}
 function mystAsk(){const done=store.get('mystDone',[]);let fresh=MYSTERIES.filter(m=>!done.includes(m.t));if(!fresh.length){store.set('mystDone',[]);fresh=MYSTERIES.slice()}const st=fresh[0];
   beep('good');say(`Time for a mystery, ${N()}! Would you like to solve a case?`);
   modal(`🕵️ ${N()} the Detective`,`Here’s a short mystery: “${st.t}.” Listen for the clues, then pick who did it!`,[['Let’s solve it!',()=>{stopSay();storyShow(st)},'good'],['Maybe later',()=>stopSay(),'alt']],h('div',{style:'font-size:4rem'},'🔍'));return true}
@@ -2350,7 +2353,7 @@ function famMsgPull(){if(!LV_SITE)return;const hh=store.get('household','')||'ma
   const seen=store.get('famSeen',[]);const nw=(L||[]).filter(m=>!seen.includes(m.id));if(!nw.length)return;famShow(nw,seen)}).catch(()=>{})}
 function famShow(nw,seen){if(document.querySelector('.ov,.exlayer,.splash')||inGame){setTimeout(()=>famShow(nw,seen),60000);return}
   const m=nw[0];seen.push(m.id);store.set('famSeen',seen.slice(-60));beep('good');statAdd('famMsg');
-  say(`${N()}, you have a message from ${m.from}. ${m.text}`);
+  {const nm=SONS.find(x=>new RegExp('^'+x+'\\b','i').test(m.from.trim()));sayParts(nm?`${N()}, you have a message from ${nm}!`:`${N()}, you have a message from your family!`,nm?m.text:`From ${m.from}: ${m.text}`)}
   modal(`💌 A message from ${m.from}`,m.text,[['❤️ Thank you!',()=>{stopSay();if(nw.length>1)setTimeout(()=>famShow(nw.slice(1),store.get('famSeen',[])),800)},'good']],h('div',{style:'font-size:4rem'},'💌'))}
 setTimeout(famMsgPull,8000);setInterval(famMsgPull,600000);
 function cfgPull(){if(!LV_SITE)return;const hh=store.get('household','');fetch(`/cfg?h=${hh||'main'}&k=${encodeURIComponent(store.get('hhKey',''))}`,{cache:'no-store'}).then(r=>r.json()).then(c=>{
@@ -2395,21 +2398,23 @@ function facDay(fromStart){const L=h('div',{class:'exlayer memx',style:'align-it
     rotm?h('button',{class:'btn alt',style:'margin-top:14px;min-height:60px',onclick:()=>{stopSay();rotmShow()}},`🌸 Meet our Resident of the Month: ${rotm.name}`):null,
     h('div',{class:'row',style:'margin-top:18px'},h('button',{class:'btn good',style:'font-size:1.4rem;min-height:72px;padding:12px 40px',onclick:()=>{stopSay();L.remove();if(fromStart||document.querySelector('.h3'))home(homeTab);if(fromStart&&rotm&&!store.get('rotmSeen_'+ym(),false))setTimeout(rotmShow,600)}},fromStart?'✔ Sounds good!':'✔ Done')));
   const allDay=list.filter(e=>!e.t).map(e=>e.n),pre=(bd.length&&!tmr?(bd.length>1?`It’s a birthday today for ${bd.join(' and ')}! `:`It’s ${bd[0]}’s birthday today! `):'')+(allDay.length&&!tmr?`Today is ${allDay.join(', and ')}! `:'');
-  const nx=tmr?list.find(e=>e.t)||list[0]:list.find(e=>e.t&&e.t>=cur);if(pre&&!nx)say(pre);else if(nx&&tmr)say(`Tomorrow at ${facShort()}, ${N()}, the day starts with ${nx.n} at ${t12(nx.t)}.`);else if(nx)say(pre+(fromStart?`Here’s what’s happening today at ${facShort()}, ${N()}. At ${t12(nx.t)}, it’s ${nx.n.replace(/\s*\(.*\)$/,'')}.`:`Today at ${facShort()}, ${N()}: next is ${nx.n} at ${t12(nx.t)}.`))}
+  const nx=tmr?list.find(e=>e.t)||list[0]:list.find(e=>e.t&&e.t>=cur);const bdLine=bd.length&&!tmr?[`Somebody has a birthday today!`,`Happy birthday to ${bd.join(' and ')}!`]:[],adLine=allDay.length&&!tmr?`Today is ${allDay.join(', and ')}!`:'';
+  if(tmr&&nx)sayParts(`Here’s what’s coming up tomorrow, ${N()}!`,`The day starts with ${nx.n.replace(/\s*\(.*\)$/,'')} at ${t12(nx.t)}.`);
+  else if(nx||pre)sayParts(`Here’s what’s happening today, ${N()}!`,...bdLine,adLine,nx?`At ${t12(nx.t)}, it’s ${nx.n.replace(/\s*\(.*\)$/,'')}.`:'')}
 function rotmShow(){const r=facRotm();if(!r)return;store.set('rotmSeen_'+ym(),true);beep('good');
   const L=h('div',{class:'exlayer memx',style:'align-items:flex-start;overflow-y:auto'});const inner=h('div',{class:'mem-in',style:'max-width:680px;text-align:center'});L.append(inner);document.body.append(L);
-  const txt=`Meet our Resident of the Month, ${r.name}! ${r.b}`;
+  const txt=`Meet our Resident of the Month, ${r.name}! ${r.b}`,parts=[`Meet our Resident of the Month!`,`${r.name}! ${r.b}`];
   appIn(inner,h('div',{class:'ptitle'},'🌸 Resident of the Month'),
     r.photo?h('img',{src:`${FAC_BASE}/fac-rotm?f=${S.facility}&m=${ym()}`,style:'width:240px;height:240px;object-fit:cover;border-radius:50%;border:6px solid #e7b3c3;margin:6px auto;display:block'}):null,
     h('div',{style:'font-size:2rem;font-weight:700;font-family:var(--serif,Georgia,serif);margin:8px 0'},r.name),
     h('p',{style:'font-size:1.3rem;line-height:1.55;text-align:left'},r.b),
     h('div',{class:'msg small'},`💬 Next time you see ${r.name.split(' ')[0]}, say congratulations!`),
     h('div',{class:'row',style:'margin-top:16px;gap:10px'},speakBtn(()=>txt),h('button',{class:'btn good',style:'font-size:1.3rem;min-height:66px;padding:10px 36px',onclick:()=>{stopSay();L.remove()}},'✔ Done')));
-  setTimeout(()=>{if(L.isConnected)say(txt)},500);statAdd('rotm')}
+  setTimeout(()=>{if(L.isConnected)sayParts(...parts)},500);statAdd('rotm')}
 function facCheck(){if(!S.facility||S.facRemind==='off'||Date.now()<quietUntil||document.querySelector('.splash'))return;const now=new Date(),m=now.getHours()*60+now.getMinutes();
   for(const e of facToday()){if(!e.t)continue;if(S.facRemind!=='all'&&!e.hi)continue;const[hh,mm]=e.t.split(':').map(Number),t=hh*60+mm,key='facR_'+e.d+e.t+e.n;
     if(m>=t-15&&m<t-2&&!store.get(key,false)){if(document.querySelector('.ov,.exlayer'))return;store.set(key,true);beep('good');
-      say(`${N()}, ${e.n} starts at ${t12(e.t)} at ${facShort()}. Would you like to go?`);
+      sayParts(`${N()}, something fun is starting soon!`,`${e.n.replace(/\s*\(.*\)$/,'')}, at ${t12(e.t)}.`,`Would you like to go?`);
       modal(`🗓️ ${e.n} at ${t12(e.t)}`,`It starts in about ${t-m} minutes at ${facShort()}. Your game will be right here when you get back.`,[['👍 I’m going!',()=>{stopSay();say('Have fun!')},'good'],['Not today',()=>stopSay(),'alt']],h('div',{style:'font-size:4rem'},'🎉'));return}}}
 setInterval(facCheck,30000);setTimeout(facCheck,6000);
 function facPicker(onPick,opts){opts=opts||{};const box=h('div',{class:'facpick'},h('div',{class:'msg small'},'Loading…'));
