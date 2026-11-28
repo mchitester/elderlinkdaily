@@ -605,7 +605,7 @@ const GAMES=[
  {t:'Left Right Center',d:'Roll the dice and pass the chips',ic:'🎲',fn:()=>lrc()},
  {t:'Whodunit',d:'Listen to the clues and solve the case',ic:'🕵️',fn:()=>whodunit()},
 ];
-const APP_VERSION='10.0',APP_DATE='November 27, 2026';
+const APP_VERSION='10.1',APP_DATE='November 27, 2026';
 let homeTab='today';
 function home(tab){if(typeof tab==='string')homeTab=tab;stopTimers();inGame=false;document.querySelectorAll('.ov').forEach(o=>o.remove());if(!S.name.trim())return welcome();app.innerHTML='';
   const hr=new Date().getHours();const g=hr<12?'Good morning':hr<17?'Good afternoon':'Good evening';
@@ -2346,6 +2346,13 @@ function voiceSetup(){const L=h('div',{class:'exlayer memx',style:'align-items:f
     catch(e){msg.textContent='That didn’t work. Check the internet and try again.';sendB.disabled=false}}}
 
 /* ---------- remote settings from Marty (admin) ---------- */
+function famMsgPull(){if(!LV_SITE)return;const hh=store.get('household','')||'main';fetch(`/fam-msg?h=${hh}`,{cache:'no-store'}).then(r=>r.json()).then(L=>{
+  const seen=store.get('famSeen',[]);const nw=(L||[]).filter(m=>!seen.includes(m.id));if(!nw.length)return;famShow(nw,seen)}).catch(()=>{})}
+function famShow(nw,seen){if(document.querySelector('.ov,.exlayer,.splash')||inGame){setTimeout(()=>famShow(nw,seen),60000);return}
+  const m=nw[0];seen.push(m.id);store.set('famSeen',seen.slice(-60));beep('good');statAdd('famMsg');
+  say(`${N()}, you have a message from ${m.from}. ${m.text}`);
+  modal(`💌 A message from ${m.from}`,m.text,[['❤️ Thank you!',()=>{stopSay();if(nw.length>1)setTimeout(()=>famShow(nw.slice(1),store.get('famSeen',[])),800)},'good']],h('div',{style:'font-size:4rem'},'💌'))}
+setTimeout(famMsgPull,8000);setInterval(famMsgPull,600000);
 function cfgPull(){if(!LV_SITE)return;const hh=store.get('household','');fetch(`/cfg?h=${hh||'main'}&k=${encodeURIComponent(store.get('hhKey',''))}`,{cache:'no-store'}).then(r=>r.json()).then(c=>{
   if(!c||!c.v||c.v<=store.get('cfgV',0)||!c.set)return;store.set('cfgV',c.v);const allowed=Object.keys(S).concat(['adminPin','voiceMode','qotdAuto','movieFree','narrator']);
   Object.keys(c.set).forEach(k=>{if(allowed.includes(k))S[k]=c.set[k]});saveS();statDirty=true;

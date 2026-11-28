@@ -327,6 +327,146 @@ async function localRoute(env, url) {
   return J({ ok: true, place: pl, news, history: hist });
 }
 
+
+/* ---------- family: upcoming events, text reminders, calendar feed, messages ---------- */
+const FSTOP = new Set('the and with for at of to in on a an our up sign day until pm am all'.split(' '));
+const fWords = n => new Set(n.toLowerCase().replace(/\(.*?\)/g, ' ').replace(/[^a-z ]/g, ' ').split(/\s+/).filter(w => w.length > 2 && !FSTOP.has(w)).map(w => w.replace(/s$/, '')));
+function fSame(a, b) { const A = fWords(a), B = fWords(b); if (!A.size || !B.size) return false; let n = 0; A.forEach(w => { if (B.has(w)) n++ }); const m = Math.min(A.size, B.size); return n >= Math.min(2, m) && n / m >= 0.5; }
+const etDay = (off = 0) => new Date(Date.now() + off * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+const t12 = t => { if (!t) return 'All day'; let [h, m] = t.split(':').map(Number); const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12; return `${h}:${String(m).padStart(2, '0')} ${ap}`; };
+const niceDay = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+async function facMonth(env, f, m) {
+  const k = f + ':' + m; const [ev, nl] = await Promise.all([env.VOICE.get('fac:' + k, 'json'), env.VOICE.get('facnl:' + k, 'json')]);
+  return { cal: (ev && ev.events) || [], nl: nl || {} };
+}
+async function facDays(env, f, from, n) {
+  const months = {}; const out = [];
+  for (let i = 0; i < n; i++) {
+    const d = new Date(new Date(from + 'T12:00:00').getTime() + i * 864e5).toISOString().slice(0, 10), m = d.slice(0, 7);
+    if (!months[m]) months[m] = await facMonth(env, f, m);
+    const M = months[m]; const evs = M.cal.filter(e => e.d === d).map(e => ({ ...e })); const seen = new Set(); const list = [];
+    for (const e of evs) { const kk = e.t + '|' + e.n.toLowerCase(); if (!seen.has(kk)) { seen.add(kk); list.push(e); } }
+    for (const e of (M.nl.events || []).filter(e => e.d === d)) { const tw = list.find(c => fSame(c.n, e.n)); if (tw) { tw.hi = true; if (!tw.t && e.t) tw.t = e.t; } else list.push({ ...e }); }
+    list.sort((a, b) => a.t < b.t ? -1 : 1);
+    out.push({ d, events: list, special: list.filter(e => e.hi), bdays: (M.nl.birthdays || []).filter(b => b.d === d).map(b => b.n), rotm: M.nl.rotm, notes: M.nl.notes || [] });
+  }
+  return out;
+}
+async function famAuth(env, url) {
+  const hh = (url.searchParams.get('h') || '').replace(/[^a-z0-9]/g, ''), k = url.searchParams.get('k') || '';
+  if (hh) { const st = await env.VOICE.get('hhk:' + hh); return st && st === await sha(k) ? hh : null; }
+  return await sha(k) === FAMILY_HASH ? 'main' : null;
+}
+async function famInfo(env, hh) {
+  const list = await env.VOICE.list({ prefix: hh === 'main' ? 'rep:2' : 'rep:' + hh + ':' });
+  const last = list.keys.map(x => x.name).sort().pop(); const r = last ? await env.VOICE.get(last, 'json') : null;
+  const c = (r && r.cfg) || {};
+  return { name: (r && r.name) || 'Mama C', f: c.facility || (hh === 'main' ? 'the-gardens-of-cuyahoga-falls' : ''), fname: c.facName || (hh === 'main' ? 'The Gardens' : 'her community') };
+}
+function smsBody(info, days, who) {
+  const [y, t, tm] = days, parts = [`Elder Link: ${info.name}'s day at ${info.fname}.`];
+  const ev = d => (d.special.length ? d.special : d.events.slice(0, 3)).map(e => `${e.t ? t12(e.t) + ' ' : ''}${e.n}`).join('; ');
+  if (t.events.length) parts.push(`TODAY: ${ev(t)}.`);
+  if (t.bdays.length) parts.push(`Birthday today: ${t.bdays.join(', ')}.`);
+  if (tm.special.length) parts.push(`TOMORROW: ${ev(tm)}.`);
+  if (y.special.length) parts.push(`Ask her about yesterday's ${y.special[0].n.replace(/\s*\(.*\)$/, '').replace(/:.*$/, '')}!`);
+  if (!t.events.length && !tm.special.length && !y.special.length) return null;
+  return parts.join(' ').slice(0, 600) + ' Reply STOP to end.';
+}
+async function sendSms(env, to, body) {
+  const tw = await env.VOICE.get('cfg:twilio', 'json');
+  if (!tw) { await env.VOICE.put('smslog:' + Date.now(), JSON.stringify({ to, body, sent: false }), { expirationTtl: 14 * 86400 }); return { ok: false, why: 'Text service not set up yet' }; }
+  const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${tw.sid}/Messages.json`, { method: 'POST', headers: { Authorization: 'Basic ' + btoa(tw.sid + ':' + tw.token), 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ To: to, From: tw.from, Body: body }) });
+  const ok = r.ok; await env.VOICE.put('smslog:' + Date.now(), JSON.stringify({ to: to.slice(0, 6) + '…', ok, st: r.status }), { expirationTtl: 14 * 86400 });
+  return { ok, why: ok ? '' : 'Text failed (' + r.status + ')' };
+}
+async function dailyTexts(env) {
+  const subs = await env.VOICE.list({ prefix: 'fsub:' });
+  for (const k of subs.keys) {
+    const hh = k.name.slice(5); const list = (await env.VOICE.get(k.name, 'json')) || []; if (!list.length) continue;
+    const info = await famInfo(env, hh); if (!info.f) continue;
+    const days = await facDays(env, info.f, etDay(-1), 3); const body = smsBody(info, days);
+    if (!body) continue;
+    for (const p of list) await sendSms(env, p.phone, body);
+  }
+}
+const normPhone = p => { const d = String(p || '').replace(/\D/g, ''); return d.length === 10 ? '+1' + d : d.length === 11 && d[0] === '1' ? '+' + d : null; };
+async function famRoute(request, env, url) {
+  const p = url.pathname, hh = await famAuth(env, url);
+  if (p === '/fam-msg' && request.method === 'GET') {
+    const h2 = (url.searchParams.get('h') || 'main').replace(/[^a-z0-9]/g, '') || 'main';
+    const m = ((await env.VOICE.get('fmsg:' + h2, 'json')) || []).filter(x => Date.now() - x.at < 3 * 864e5);
+    return J(m);
+  }
+  if (!hh) return J({ ok: false }, 403);
+  if (p === '/fam-msg' && request.method === 'POST') {
+    const b = JSON.parse(await request.text()); const from = String(b.from || '').trim().slice(0, 30), text = String(b.text || '').trim().slice(0, 300);
+    if (!from || !text) return J({ ok: false }, 400);
+    const m = ((await env.VOICE.get('fmsg:' + hh, 'json')) || []).filter(x => Date.now() - x.at < 3 * 864e5); m.push({ id: Date.now().toString(36), from, text, at: Date.now() });
+    await env.VOICE.put('fmsg:' + hh, JSON.stringify(m.slice(-20))); return J({ ok: true });
+  }
+  if (p === '/fam-sub' && request.method === 'POST') {
+    const b = JSON.parse(await request.text()); const phone = normPhone(b.phone), name = String(b.name || '').trim().slice(0, 30);
+    let list = (await env.VOICE.get('fsub:' + hh, 'json')) || [];
+    if (b.remove) { list = list.filter(x => x.phone !== phone); await env.VOICE.put('fsub:' + hh, JSON.stringify(list)); return J({ ok: true, removed: true }); }
+    if (!phone || !name) return J({ ok: false, why: 'Please enter a name and a 10-digit phone number.' }, 400);
+    list = list.filter(x => x.phone !== phone); list.push({ name, phone, at: Date.now() }); await env.VOICE.put('fsub:' + hh, JSON.stringify(list));
+    const info = await famInfo(env, hh);
+    const r = await sendSms(env, phone, `Elder Link: Hi ${name}! You'll get a text each morning about ${info.name}'s day at ${info.fname}: events to remind her of, birthdays, and things to talk about. Reply STOP to end.`);
+    return J({ ok: true, texted: r.ok, why: r.why });
+  }
+  if (p === '/fam-ics') {
+    const info = await famInfo(env, hh); const days = info.f ? await facDays(env, info.f, etDay(0), 45) : [];
+    const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Elder Link Daily//EN', 'CALSCALE:GREGORIAN', `X-WR-CALNAME:${info.name} at ${info.fname}`, 'X-WR-TIMEZONE:America/New_York', 'REFRESH-INTERVAL;VALUE=DURATION:PT6H'];
+    const ie = s => s.replace(/[\;,]/g, m => '\\' + m);
+    for (const d of days) {
+      const ds = d.d.replace(/-/g, '');
+      for (const e of d.special) {
+        L.push('BEGIN:VEVENT', `UID:${ds}-${fWords(e.n).values().next().value || 'ev'}-${(e.t || '').replace(':', '')}@elderlinkdaily.com`, 'DTSTAMP:' + new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z');
+        if (e.t) { const [h, m] = e.t.split(':'); const eh = String(Math.min(23, +h + 1)).padStart(2, '0'); L.push(`DTSTART;TZID=America/New_York:${ds}T${h}${m}00`, `DTEND;TZID=America/New_York:${ds}T${eh}${m}00`); }
+        else { const nx = new Date(new Date(d.d + 'T12:00:00').getTime() + 864e5).toISOString().slice(0, 10).replace(/-/g, ''); L.push(`DTSTART;VALUE=DATE:${ds}`, `DTEND;VALUE=DATE:${nx}`); }
+        L.push(`SUMMARY:${ie(info.name + ': ' + e.n)}`, `DESCRIPTION:${ie('At ' + info.fname + '. Remind her, join her, or ask her about it afterward!')}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${ie(info.name + ': ' + e.n)}`, e.t ? 'TRIGGER:-PT2H' : 'TRIGGER;RELATED=START:-PT15H', 'END:VALARM', 'END:VEVENT');
+      }
+      for (const b of d.bdays) L.push('BEGIN:VEVENT', `UID:${ds}-bday-${b.replace(/\W/g, '')}@elderlinkdaily.com`, 'DTSTAMP:' + new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z', `DTSTART;VALUE=DATE:${ds}`, `SUMMARY:${ie('🎂 ' + b + ' (a friend at ' + info.fname + ')')}`, 'TRANSP:TRANSPARENT', 'END:VEVENT');
+    }
+    L.push('END:VCALENDAR');
+    return new Response(L.join('\r\n'), { headers: { 'Content-Type': 'text/calendar; charset=utf-8', 'Cache-Control': 'no-cache' } });
+  }
+  if (p === '/fam-test' && await adminOk(url)) { await dailyTexts(env); return J({ ok: true }); }
+  return J({ ok: false }, 404);
+}
+async function familyTop(env, hh, url) {
+  const info = await famInfo(env, hh); if (!info.f) return '';
+  const days = await facDays(env, info.f, etDay(-1), 9); const [y, ...ahead] = days;
+  const subs = (await env.VOICE.get('fsub:' + hh, 'json')) || [];
+  const q = `h=${hh === 'main' ? '' : hh}&k=${encodeURIComponent(url.searchParams.get('k') || '')}`;
+  const ics = `webcal://elderlinkdaily.com/fam-ics?${q}`, first = info.name.split(' ')[0];
+  const dayCard = d => {
+    const items = d.special.map(e => `<li><b>${esc(t12(e.t))}</b> ${esc(e.n)}<button class="mini" onclick="remind(this)" data-t="${esc(e.n.replace(/\s*\(.*\)$/, ''))}" data-w="${esc(d.d === etDay(0) ? (e.t ? 'today at ' + t12(e.t) : 'today') : niceDay(d.d).split(',')[0] + (e.t ? ' at ' + t12(e.t) : ''))}">💬 Remind her</button></li>`).concat(d.bdays.map(b => `<li>🎂 ${esc(b)}'s birthday</li>`));
+    return items.length ? `<div class="day"><h3>${d.d === etDay(0) ? 'Today' : d.d === etDay(1) ? 'Tomorrow' : niceDay(d.d)}</h3><ul>${items.join('')}</ul></div>` : '';
+  };
+  const talk = [];
+  if (y.special.length) talk.push(`Yesterday was <b>${esc(y.special.map(e => e.n.replace(/\s*\(.*\)$/, '')).join(', '))}</b>. Ask ${esc(first)} if she went and how it was.`);
+  const rotm = (ahead[0] || {}).rotm; if (rotm) talk.push(`This month's Resident of the Month is <b>${esc(rotm.name)}</b>. Ask ${esc(first)} if she knows her.`);
+  const notes = ((ahead[0] || {}).notes || []).map(n => `<p class="note">📌 ${esc(n)}</p>`).join('');
+  const up = ahead.map(dayCard).join('');
+  return `<section class="top"><h2>🗓️ Coming up at ${esc(info.fname)}</h2>${up || '<p class="u">Nothing special listed for the next week yet.</p>'}
+  ${talk.length ? `<h2 style="margin-top:14px">💬 Things to talk about</h2><ul class="talk">${talk.map(t => `<li>${t}</li>`).join('')}</ul>` : ''}${notes}</section>
+  <section class="top"><h2>📱 Text me reminders</h2><p class="u">Get one text each morning about ${esc(first)}'s day: events to remind her of, birthdays, and something to talk about.</p>
+  <div class="f"><input id="sn" placeholder="Your name"><input id="sp" placeholder="Cell phone" inputmode="tel"><button onclick="sub()">Sign me up</button></div><p id="sm" class="u"></p>
+  ${subs.length ? `<p class="u">Getting texts: ${subs.map(x => `${esc(x.name)} (…${x.phone.slice(-4)}) <a href="#" onclick="unsub('${x.phone}');return false">remove</a>`).join(', ')}</p>` : ''}
+  <h2 style="margin-top:14px">📅 Put it on my phone's calendar</h2><p class="u">Adds ${esc(first)}'s special events to your own calendar, with a reminder, and keeps it updated each month.</p><a class="btn" href="${ics}">📅 Add to my calendar</a></section>
+  <script>const Q=${JSON.stringify(q)};
+  async function post(p,b){const r=await fetch(p+'?'+Q,{method:'POST',body:JSON.stringify(b)});return r.json()}
+  async function sub(){const m=document.getElementById('sm');m.textContent='Signing up…';const r=await post('/fam-sub',{name:sn.value,phone:sp.value});m.textContent=r.ok?(r.texted?'✔ Done! Check your phone for a welcome text.':'✔ You’re on the list. ('+(r.why||'')+')'):(r.why||'Something went wrong.');if(r.ok)setTimeout(()=>location.reload(),2500)}
+  async function unsub(p){await post('/fam-sub',{phone:p,remove:true});location.reload()}
+  async function remind(b){const from=localStorage.getItem('famFrom')||prompt('Your name, so she knows who it’s from:');if(!from)return;localStorage.setItem('famFrom',from);
+    const text=prompt('Message for ${esc(first)} (Laurie will read it to her):',"Don't forget "+b.dataset.t+' '+b.dataset.w+'! Love you.');if(!text)return;const r=await post('/fam-msg',{from,text});b.textContent=r.ok?'✔ Sent':'Try again'}
+  async function note(){const from=localStorage.getItem('famFrom')||prompt('Your name:');if(!from)return;localStorage.setItem('famFrom',from);const text=document.getElementById('nt').value.trim();if(!text)return;const r=await post('/fam-msg',{from,text});document.getElementById('nm').textContent=r.ok?'✔ Sent. It will pop up on her iPad within 10 minutes.':'Try again';if(r.ok)nt.value=''}
+  </script>
+  <section class="top"><h2>💌 Send ${esc(first)} a note</h2><p class="u">It pops up on her iPad and Laurie reads it to her.</p><textarea id="nt" rows="2" placeholder="Thinking of you, Mom!"></textarea><button onclick="note()">Send</button><p id="nm" class="u"></p></section>`;
+}
+
 const FAMILY_HASH = 'a0fd6079e0d6ff651d9b86ba60fe7988f5b4842d9b302f10913a15903b567c5d';
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -377,13 +517,14 @@ async function familyPage(env, url) {
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <title>Mama C's Activity</title><style>body{font-family:-apple-system,system-ui,sans-serif;background:#f7f2e8;color:#1b2a4a;margin:0;padding:18px;max-width:640px;margin:auto}
 h1{font-family:Georgia,serif;font-size:1.7rem;margin:8px 0}section{background:#fff;border-radius:16px;padding:14px 16px;margin:14px 0;box-shadow:0 2px 10px rgba(0,0,0,.06)}
-h2{font-size:1.15rem;margin:0}.u{color:#888;font-size:.85rem;margin:2px 0 8px}table{width:100%;border-collapse:collapse}td{padding:6px 2px;border-top:1px solid #eee;font-size:1rem}td:last-child{text-align:right;font-weight:600}</style></head>
-<body><h1>📊 ${esc(rows[0] && rows[0].name || 'Mama C')}'s activity</h1><p class="u">From her iPad on elderlinkdaily.com. Updates every couple of minutes while she's using it.</p>
+h2{font-size:1.15rem;margin:0}.u{color:#888;font-size:.85rem;margin:2px 0 8px}table{width:100%;border-collapse:collapse}td{padding:6px 2px;border-top:1px solid #eee;font-size:1rem}td:last-child{text-align:right;font-weight:600}h3{margin:10px 0 4px;font-size:1rem;color:#2f6b4f}ul{margin:0;padding-left:0;list-style:none}li{padding:7px 0;border-top:1px solid #f0ebe0;display:flex;gap:8px;align-items:center;flex-wrap:wrap}li b{min-width:70px}.talk li{display:block}.mini{margin-left:auto;font-size:.85rem;padding:6px 10px;border-radius:10px;border:1px solid #2f6b4f;background:#e3f1e8;color:#1b2a4a}.f{display:flex;gap:8px;flex-wrap:wrap}input,textarea{flex:1;min-width:140px;font-size:1rem;padding:10px;border-radius:10px;border:1px solid #ccc;font-family:inherit;width:100%;box-sizing:border-box}button,.btn{font-size:1rem;padding:10px 16px;border-radius:10px;border:0;background:#2f6b4f;color:#fff;font-weight:700;text-decoration:none;display:inline-block;margin-top:6px}.note{background:#fff7e6;padding:10px;border-radius:10px}</style></head>
+<body><h1>👪 ${esc(rows[0] && rows[0].name || 'Mama C')}'s family page</h1>${await familyTop(env, hh || 'main', url)}<h1 style="margin-top:24px">📊 Activity</h1><p class="u">From her iPad on elderlinkdaily.com. Updates every couple of minutes while she's using it.</p>
 ${rows.length ? rows.map(card).join('') : '<section>Nothing yet. On her iPad, open ⚙︎ Settings → Activity report and tap “Yes, this is hers.”</section>'}</body></html>`;
   return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
 }
 
 export default {
+  async scheduled(event, env, ctx) { ctx.waitUntil(dailyTexts(env)); },
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === '/local') return localRoute(env, url);
@@ -407,6 +548,7 @@ export default {
     if (url.pathname === '/rec-get') { if (await sha(url.searchParams.get('k') || '') !== LAURIE_HASH) return new Response('forbidden', { status: 403 }); return recGet(env, url); }
     if (url.pathname === '/report' && request.method === 'POST') return saveReport(request, env);
     if (url.pathname === '/family') return familyPage(env, url);
+    if (url.pathname.startsWith('/fam-')) return famRoute(request, env, url);
     if (url.pathname === '/tts') {
       try { return await tts(request, env, url); } catch (e) { return new Response('error', { status: 500 }); }
     }
