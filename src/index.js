@@ -400,7 +400,9 @@ async function famRoute(request, env, url) {
   }
   if (!hh) return J({ ok: false }, 403);
   if (p === '/fam-msg' && request.method === 'POST') {
-    const b = JSON.parse(await request.text()); const from = String(b.from || '').trim().slice(0, 30), text = String(b.text || '').trim().slice(0, 300);
+    const b = JSON.parse(await request.text());
+    if (b.del) { const m = ((await env.VOICE.get('fmsg:' + hh, 'json')) || []).filter(x => x.id !== b.del); await env.VOICE.put('fmsg:' + hh, JSON.stringify(m)); return J({ ok: true }); }
+    const from = String(b.from || '').trim().slice(0, 30), text = String(b.text || '').trim().slice(0, 300);
     if (!from || !text) return J({ ok: false }, 400);
     const m = ((await env.VOICE.get('fmsg:' + hh, 'json')) || []).filter(x => Date.now() - x.at < 3 * 864e5); m.push({ id: Date.now().toString(36), from, text, at: Date.now() });
     await env.VOICE.put('fmsg:' + hh, JSON.stringify(m.slice(-20))); return J({ ok: true });
