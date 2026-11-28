@@ -243,7 +243,7 @@ async function facRoute(request, env, url) {
 
 
 /* ---------- local news & local history by ZIP ---------- */
-const BAD = /obituar|funeral|crematory|celebration of life|passed away|dies at|died at|overdose|abuse|rape|sexual|molest|child porn|kidnap|abduct|hostage|captiv|suicide|cough|outbreak|exposed|measles|flu cases|ballot|election|levy|levies|data center|layoff|closing|closes|lawmaker|congress|senator|governor|trump|democrat|republican|campaign|protest|immigra|ice agents|deport|tariff|air quality|aqi|recall/i;
+const BAD = /covid|coronavirus|obituar|funeral|crematory|celebration of life|passed away|dies at|died at|overdose|abuse|rape|sexual|molest|child porn|kidnap|abduct|hostage|captiv|suicide|cough|outbreak|exposed|measles|flu cases|ballot|election|levy|levies|data center|layoff|closing|closes|lawmaker|congress|senator|governor|trump|democrat|republican|campaign|protest|immigra|ice agents|deport|tariff|air quality|aqi|recall/i;
 const UA = { 'User-Agent': 'ElderLinkDaily/1.0 (https://elderlinkdaily.com; family app for seniors)' };
 async function zipPlace(env, zip) {
   const k = 'zip:' + zip; const c = await env.VOICE.get(k, 'json'); if (c) return c;
@@ -255,7 +255,7 @@ async function zipPlace(env, zip) {
 const unesc = s => s.replace(/<!\[CDATA\[|\]\]>/g, '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/<[^>]+>/g, '');
 const SPAM = /advisor|homeowners|zip code|real estate|for sale|lawyer|attorney|dentist|plumber|roofing|insurance|mortgage|top \d+|best .* in |near me|jobs? |hiring|apartments|almanac|whooping/i;
 async function localNews(env, pl) {
-  const k = 'lnews5:' + pl.zip; const c = await env.VOICE.get(k, 'json'); if (c) return c;
+  const k = 'lnews6:' + pl.zip; const c = await env.VOICE.get(k, 'json'); if (c) return c;
   const qs = [`"${pl.city}" ${pl.st}`, `"${pl.city}" holiday OR festival OR parade OR concert`, `"${pl.city}" library OR park OR community OR volunteers OR opens`];
   let items = [];
   for (const q of qs) { try { const r = await fetch(`https://www.bing.com/news/search?q=${encodeURIComponent(q)}&format=rss&setlang=en-us&cc=us`, { headers: UA }); if (!r.ok) continue; const x = await r.text();

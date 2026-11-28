@@ -534,6 +534,16 @@ function newsBox(){const box=h('div',{class:'news'});let i=store.get('newsIdx',0
   store.set('newsIdx',(i+1)%NEWS.items.length);draw();if(newsAutoRead){newsAutoRead=false;const n=NEWS.items[i];setTimeout(()=>{if(box.isConnected&&!document.querySelector('.ov'))say(`Here’s today’s news, ${N()}. ${n.t}. ${n.b}`)},700)}return box}
 
 /* ---------- news & old stories from her ZIP code ---------- */
+const PANDEMIC=[
+ {oh:1,t:'The Big Flu of 1918 comes to Cleveland',b:'In the fall of 1918, while American boys were fighting in France, a terrible flu swept the world. On September 22, the Surgeon General warned Cleveland’s health commissioner, Dr. Harry Rockwood, that it was coming. By October 7, the city had about 500 cases, and by October 21 about a thousand people were in the hospitals. Your parents’ generation called it the Spanish Flu.'},
+ {oh:1,t:'Cleveland closes its doors',b:'On October 15, 1918, Cleveland ordered the theaters, movie houses, dance halls, churches and Sunday schools closed. You needed permission to hold a gathering outdoors. Streetcar conductors even helped the police arrest people for spitting on the floor! The pastors were not happy, because the saloons and pool halls were allowed to stay open with shorter hours.'},
+ {oh:1,t:'Skipping school to close the schools',b:'In 1918, Cleveland kept the schools open at first, so teachers could keep an eye on the children’s health. A school would only close if one out of five students stayed home. So some clever students skipped school on purpose, hoping to get their school shut down!'},
+ {oh:1,t:'Two reasons to celebrate',b:'By early November 1918, the flu was finally easing. Cleveland lifted its closing order on November 10, and the schools reopened three days later. Right in between, on November 11, the news came that the Great War was over. Clevelanders had two reasons to celebrate at once.'},
+ {t:'The summers of polio',b:'When you were a young woman, polio was what every mother feared most. It struck hardest in the warm months, and mostly children. Towns closed the swimming pools and sometimes the movie theaters, and parents kept children away from crowds. 1952 was the worst year of all in America.'},
+ {t:'The March of Dimes',b:'President Franklin Roosevelt had polio himself, and in 1938 he started the group that became known as the March of Dimes. People mailed dimes to the White House by the bag full, and children collected dimes in cardboard cards at school. Do you remember giving your dimes?'},
+ {t:'“The vaccine works!”',b:'On April 12, 1955, the news came over the radio: Dr. Jonas Salk’s polio vaccine was safe and it worked. Church bells rang and people cried in the streets. Children all over the country lined up for their shots, and the ones who tested it were called Polio Pioneers.'},
+ {oh:1,t:'Sabin Oral Sundays in Cleveland',b:'In the summer of 1962, Cleveland had a better idea: a polio vaccine you could swallow. On six Sundays, from noon to six, families lined up at schools, police stations and fire houses to eat a sugar cube with a few drops of Dr. Albert Sabin’s vaccine on it. More than one and a half million people in Cuyahoga County took one, the best record in the whole country. Did you take your children for their sugar cubes?'},
+ {oh:1,t:'Five million paper cups',b:'Getting a whole county vaccinated in 1962 took some doing. The Academy of Medicine ordered five million tiny paper cups, one for every sugar cube, plus seven thousand pencils and millions of sign-up forms. Bus drivers wore S.O.S. buttons, which stood for Sabin Oral Sunday, and the newspapers printed reminders on the front page.'}];
 let localData=null,localOld=null;
 function localGet(zip,cb){if(!zip||zip.length!==5){cb(null);return}const ck='local_'+zip;const c=store.get(ck,null);
   if(c&&Date.now()-c.at<3*36e5&&c.d){cb(c.d);return}
@@ -544,8 +554,8 @@ function localLoad(cb){let n=0;const done=()=>{if(++n===2)cb&&cb()};
 function localCity(){return localData&&localData.place?localData.place.city:'your town'}
 function oldSrc(){return S.zipOld&&S.zipOld!==S.zip&&localOld?localOld:localData}
 function oldCity(){const d=oldSrc();return d&&d.place?d.place.city:'your town'}
-function oldList(){const d=oldSrc();if(!d)return[];const H=d.history||[];
-  const P=H.filter(x=>x.kind==='place'),C=H.filter(x=>x.kind==='crime'),O=H.filter(x=>x.kind!=='place'&&x.kind!=='crime');const mix=(a,b)=>{const r=[];for(let k=0;k<Math.max(a.length,b.length);k++){if(a[k])r.push(a[k]);if(b[k])r.push(b[k])}return r};return d===localOld?mix(P,C).concat(O):mix(O,C).concat(P)}
+function oldList(){const d=oldSrc();if(!d)return[];const st=d.place&&d.place.st;const H=(d.history||[]).concat(PANDEMIC.filter(x=>!x.oh||st==='OH').map(x=>({t:x.t,b:x.b,kind:'pandemic'})));
+  const P=H.filter(x=>x.kind==='place'),C=H.filter(x=>x.kind==='crime'),Q=H.filter(x=>x.kind==='pandemic'),O=H.filter(x=>!['place','crime','pandemic'].includes(x.kind));const mix=(a,b)=>{const r=[];for(let k=0;k<Math.max(a.length,b.length);k++){if(a[k])r.push(a[k]);if(b[k])r.push(b[k])}return r};return d===localOld?mix(mix(P,C),Q).concat(O):mix(mix(O,C),Q).concat(P)}
 function localBtns(){if(!S.zip&&!S.zipOld)return null;const row=h('div',{class:'row',style:'margin-top:10px;gap:10px'});
   const draw=()=>{row.innerHTML='';row.append(
     S.zip?h('button',{class:'btn',style:'min-height:58px',onclick:()=>localView('news')},`🏠 Around ${localCity()}`):null,
@@ -559,7 +569,7 @@ function localView(kind){beep('tap');const c=kind==='news'?localCity():oldCity()
   const draw=()=>{const L=list();box.innerHTML='';
     if(!L.length){box.append(h('div',{class:'msg'},localData?(kind==='news'?`No happy news from ${c} this week. Try “Long ago” instead!`:'No old stories found yet.'):'Loading…'));return}
     i=i%L.length;const it=L[i];store.set(key,(i+1)%L.length);
-    const head=kind==='news'?`🏠 ${c} news${it.src?' · '+it.src:''}`:it.kind==='crime'?`🔎 True crime from ${c} · ${i+1} of ${L.length}`:`🕰️ ${isOld?(it.kind==='place'?'Your old neighborhood':`Old ${c}`):(it.kind==='place'?'A place near you':'Your town’s history')} · ${i+1} of ${L.length}`;
+    const head=kind==='news'?`🏠 ${c} news${it.src?' · '+it.src:''}`:it.kind==='crime'?`🔎 True crime from ${c} · ${i+1} of ${L.length}`:it.kind==='pandemic'?`🩺 When sickness came to town · ${i+1} of ${L.length}`:`🕰️ ${isOld?(it.kind==='place'?'Your old neighborhood':`Old ${c}`):(it.kind==='place'?'A place near you':'Your town’s history')} · ${i+1} of ${L.length}`;
     const intro=isOld&&i===0?`You used to live in ${c}, ${N()}. Let’s take a trip back. `:'';
     const txt=intro+it.t+'. '+(it.b||'');
     box.append(h('div',{class:'nh'},head),
@@ -587,7 +597,7 @@ const GAMES=[
  {t:'Left Right Center',d:'Roll the dice and pass the chips',ic:'🎲',fn:()=>lrc()},
  {t:'Whodunit',d:'Listen to the clues and solve the case',ic:'🕵️',fn:()=>whodunit()},
 ];
-const APP_VERSION='9.7',APP_DATE='November 27, 2026';
+const APP_VERSION='9.8',APP_DATE='November 27, 2026';
 let homeTab='today';
 function home(tab){if(typeof tab==='string')homeTab=tab;stopTimers();inGame=false;document.querySelectorAll('.ov').forEach(o=>o.remove());if(!S.name.trim())return welcome();app.innerHTML='';
   const hr=new Date().getHours();const g=hr<12?'Good morning':hr<17?'Good afternoon':'Good evening';
