@@ -434,6 +434,8 @@ async function famRoute(request, env, url) {
     L.push('END:VCALENDAR');
     return new Response(L.join('\r\n'), { headers: { 'Content-Type': 'text/calendar; charset=utf-8', 'Cache-Control': 'no-cache' } });
   }
+  if (p === '/fam-twilio' && request.method === 'POST' && await adminOk(url)) { const b = JSON.parse(await request.text()); if (!/^AC[0-9a-f]{32}$/.test(b.sid || '') || !b.token || !/^\+1\d{10}$/.test(b.from || '')) return J({ ok: false }, 400); await env.VOICE.put('cfg:twilio', JSON.stringify({ sid: b.sid, token: b.token, from: b.from })); return J({ ok: true }); }
+  if (p === '/fam-smstest' && request.method === 'POST' && await adminOk(url)) { const b = JSON.parse(await request.text()); return J(await sendSms(env, normPhone(b.to), b.body || 'Elder Link Daily: test message. Reply STOP to opt out, HELP for help.')); }
   if (p === '/fam-test' && await adminOk(url)) { await dailyTexts(env); return J({ ok: true }); }
   return J({ ok: false }, 404);
 }
