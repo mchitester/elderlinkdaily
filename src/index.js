@@ -380,6 +380,21 @@ async function sendSms(env, to, body) {
   const ok = r.ok; await env.VOICE.put('smslog:' + Date.now(), JSON.stringify({ to: to.slice(0, 6) + '…', ok, st: r.status }), { expirationTtl: 14 * 86400 });
   return { ok, why: ok ? '' : 'Text failed (' + r.status + ')' };
 }
+async function tfStatus(env) {
+  const tw = await env.VOICE.get('cfg:twilio', 'json'); if (!tw) return null;
+  const prev = (await env.VOICE.get('tfstat', 'json')) || {};
+  try {
+    const r = await fetch('https://messaging.twilio.com/v1/Tollfree/Verifications', { headers: { Authorization: 'Basic ' + btoa(tw.sid + ':' + tw.token) } });
+    const d = await r.json(); const v = (d.verifications || []).sort((a, b) => a.date_created < b.date_created ? 1 : -1)[0];
+    const st = { status: v ? v.status : 'NONE', why: v && v.rejection_reason || '', checked: Date.now(), announced: prev.announced || false };
+    if (st.status === 'TWILIO_APPROVED' && !st.announced) {
+      const subs = await env.VOICE.list({ prefix: 'fsub:' });
+      for (const k of subs.keys) for (const p of ((await env.VOICE.get(k.name, 'json')) || [])) await sendSms(env, p.phone, `Elder Link Daily: Good news, ${p.name}! Text reminders are now turned on. You'll get a short text each morning at 8. Reply STOP to opt out, HELP for help.`);
+      st.announced = true;
+    }
+    await env.VOICE.put('tfstat', JSON.stringify(st)); return st;
+  } catch (e) { return prev; }
+}
 async function dailyTexts(env) {
   const subs = await env.VOICE.list({ prefix: 'fsub:' });
   for (const k of subs.keys) {
@@ -436,6 +451,7 @@ async function famRoute(request, env, url) {
   }
   if (p === '/fam-twilio' && request.method === 'POST' && await adminOk(url)) { const b = JSON.parse(await request.text()); if (!/^AC[0-9a-f]{32}$/.test(b.sid || '') || !b.token || !/^\+1\d{10}$/.test(b.from || '')) return J({ ok: false }, 400); await env.VOICE.put('cfg:twilio', JSON.stringify({ sid: b.sid, token: b.token, from: b.from })); return J({ ok: true }); }
   if (p === '/fam-smstest' && request.method === 'POST' && await adminOk(url)) { const b = JSON.parse(await request.text()); return J(await sendSms(env, normPhone(b.to), b.body || 'Elder Link Daily: test message. Reply STOP to opt out, HELP for help.')); }
+  if (p === '/fam-tfcheck' && await adminOk(url)) return J(await tfStatus(env));
   if (p === '/fam-test' && await adminOk(url)) { await dailyTexts(env); return J({ ok: true }); }
   return J({ ok: false }, 404);
 }
@@ -443,6 +459,7 @@ async function familyTop(env, hh, url) {
   const info = await famInfo(env, hh); if (!info.f) return '';
   const days = await facDays(env, info.f, etDay(-1), 9); const [y, ...ahead] = days;
   const subs = (await env.VOICE.get('fsub:' + hh, 'json')) || [];
+  const tf = await env.VOICE.get('tfstat', 'json'); const tfLine = !tf ? '' : tf.status === 'TWILIO_APPROVED' ? '<p class="u">✅ Texting is on.</p>' : tf.status === 'TWILIO_REJECTED' ? `<p class="note">⚠️ The phone company didn’t approve texting yet${tf.why ? ': ' + esc(tf.why) : ''}. Calendar reminders below still work.</p>` : `<p class="note">⏳ Texting is waiting for phone-company approval (checked ${new Date(tf.checked).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/New_York' })}). Sign up now and texts start as soon as it’s approved.</p>`;
   const q = `h=${hh === 'main' ? '' : hh}&k=${encodeURIComponent(url.searchParams.get('k') || '')}`;
   const ics = `webcal://elderlinkdaily.com/fam-ics?${q}`, first = info.name;
   const dayCard = d => {
@@ -456,7 +473,7 @@ async function familyTop(env, hh, url) {
   const up = ahead.map(dayCard).join('');
   return `<section class="top"><h2>🗓️ Coming up at ${esc(info.fname)}</h2>${up || '<p class="u">Nothing special listed for the next week yet.</p>'}
   ${talk.length ? `<h2 style="margin-top:14px">💬 Things to talk about</h2><ul class="talk">${talk.map(t => `<li>${t}</li>`).join('')}</ul>` : ''}${notes}</section>
-  <section class="top"><h2>📱 Text me reminders</h2><p class="u">Get one text each morning about ${esc(first)}'s day: events to remind her of, birthdays, and something to talk about.</p>
+  <section class="top"><h2>📱 Text me reminders</h2><p class="u">Get one text each morning about ${esc(first)}'s day: events to remind her of, birthdays, and something to talk about.</p>${tfLine}
   <div class="f"><input id="sn" placeholder="Your name"><input id="sp" placeholder="Cell phone" inputmode="tel"><button onclick="sub()">Sign me up</button></div><p id="sm" class="u"></p>
   ${subs.length ? `<h3>Getting texts now</h3><ul>${subs.map(x => `<li>📱 ${esc(x.name)} <span class="u">(…${x.phone.slice(-4)})</span><button class="mini cx" onclick="unsub('${x.phone}','${esc(x.name)}')">✖ Cancel texts</button></li>`).join('')}</ul>` : ''}
   <details style="margin-top:8px"><summary class="u">Cancel texts for a number not listed?</summary><div class="f"><input id="cp" placeholder="Cell phone" inputmode="tel"><button class="cx2" onclick="unsub(cp.value,'')">✖ Cancel texts</button></div></details>
@@ -529,7 +546,7 @@ ${rows.length ? rows.map(card).join('') : '<section>Nothing yet. On her iPad, op
 }
 
 export default {
-  async scheduled(event, env, ctx) { ctx.waitUntil(dailyTexts(env)); },
+  async scheduled(event, env, ctx) { ctx.waitUntil((async () => { const st = await tfStatus(env); if (!st || st.status === 'TWILIO_APPROVED') await dailyTexts(env); })()); },
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === '/local') return localRoute(env, url);
