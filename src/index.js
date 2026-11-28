@@ -442,7 +442,7 @@ async function familyTop(env, hh, url) {
   const days = await facDays(env, info.f, etDay(-1), 9); const [y, ...ahead] = days;
   const subs = (await env.VOICE.get('fsub:' + hh, 'json')) || [];
   const q = `h=${hh === 'main' ? '' : hh}&k=${encodeURIComponent(url.searchParams.get('k') || '')}`;
-  const ics = `webcal://elderlinkdaily.com/fam-ics?${q}`, first = info.name.split(' ')[0];
+  const ics = `webcal://elderlinkdaily.com/fam-ics?${q}`, first = info.name;
   const dayCard = d => {
     const items = d.special.map(e => `<li><b>${esc(t12(e.t))}</b> ${esc(e.n)}<button class="mini" onclick="remind(this)" data-t="${esc(e.n.replace(/\s*\(.*\)$/, ''))}" data-w="${esc(d.d === etDay(0) ? (e.t ? 'today at ' + t12(e.t) : 'today') : niceDay(d.d).split(',')[0] + (e.t ? ' at ' + t12(e.t) : ''))}">💬 Remind her</button></li>`).concat(d.bdays.map(b => `<li>🎂 ${esc(b)}'s birthday</li>`));
     return items.length ? `<div class="day"><h3>${d.d === etDay(0) ? 'Today' : d.d === etDay(1) ? 'Tomorrow' : niceDay(d.d)}</h3><ul>${items.join('')}</ul></div>` : '';
