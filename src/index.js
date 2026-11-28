@@ -364,14 +364,14 @@ async function famInfo(env, hh) {
   return { name: (r && r.name) || 'Mama C', f: c.facility || (hh === 'main' ? 'the-gardens-of-cuyahoga-falls' : ''), fname: c.facName || (hh === 'main' ? 'The Gardens' : 'her community') };
 }
 function smsBody(info, days, who) {
-  const [y, t, tm] = days, parts = [`Elder Link: ${info.name}'s day at ${info.fname}.`];
+  const [y, t, tm] = days, parts = [`Elder Link Daily: ${info.name}'s day at ${info.fname}.`];
   const ev = d => (d.special.length ? d.special : d.events.slice(0, 3)).map(e => `${e.t ? t12(e.t) + ' ' : ''}${e.n}`).join('; ');
   if (t.events.length) parts.push(`TODAY: ${ev(t)}.`);
   if (t.bdays.length) parts.push(`Birthday today: ${t.bdays.join(', ')}.`);
   if (tm.special.length) parts.push(`TOMORROW: ${ev(tm)}.`);
   if (y.special.length) parts.push(`Ask her about yesterday's ${y.special[0].n.replace(/\s*\(.*\)$/, '').replace(/:.*$/, '')}!`);
   if (!t.events.length && !tm.special.length && !y.special.length) return null;
-  return parts.join(' ').slice(0, 600) + ' Reply STOP to end.';
+  return parts.join(' ').slice(0, 560) + ' Reply STOP to opt out, HELP for help.';
 }
 async function sendSms(env, to, body) {
   const tw = await env.VOICE.get('cfg:twilio', 'json');
@@ -414,7 +414,7 @@ async function famRoute(request, env, url) {
     if (!phone || !name) return J({ ok: false, why: 'Please enter a name and a 10-digit phone number.' }, 400);
     list = list.filter(x => x.phone !== phone); list.push({ name, phone, at: Date.now() }); await env.VOICE.put('fsub:' + hh, JSON.stringify(list));
     const info = await famInfo(env, hh);
-    const r = await sendSms(env, phone, `Elder Link: Hi ${name}! You'll get a text each morning about ${info.name}'s day at ${info.fname}: events to remind her of, birthdays, and things to talk about. Reply STOP to end.`);
+    const r = await sendSms(env, phone, `Elder Link Daily: Hi ${name}! You'll get a text each morning about ${info.name}'s day at ${info.fname}: events to remind her of, birthdays, and things to talk about. Reply STOP to opt out, HELP for help.`);
     return J({ ok: true, texted: r.ok, why: r.why });
   }
   if (p === '/fam-ics') {
