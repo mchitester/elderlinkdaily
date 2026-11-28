@@ -2359,7 +2359,14 @@ const facShort=()=>{const n=S.facName||'';return /^the gardens/i.test(n)?'The Ga
 function facLoad(){if(!S.facility)return;const now=new Date(),nx=new Date(now.getFullYear(),now.getMonth()+1,1);
   [ym(now),ym(nx)].forEach(m=>fetch(`${FAC_BASE}/fac-events?f=${S.facility}&m=${m}`,{cache:'no-store'}).then(r=>r.json()).then(d=>{store.set('facEv_'+m,d)}).catch(()=>{}))}
 setTimeout(facLoad,2500);setInterval(facLoad,3600e3);
-function facOn(day){const m=day.slice(0,7);const d=store.get('facEv_'+m,{});const ev=((d&&d.events)||[]).concat((d&&d.nl&&d.nl.events)||[]);const seen=new Set();return ev.filter(e=>e.d===day&&!seen.has(e.t+e.n)&&seen.add(e.t+e.n)).sort((a,b)=>a.t<b.t?-1:1)}
+const FAC_STOP=new Set('the and with for at of to in on a an our up sign day until pm am all'.split(' '));
+function facWords(n){return new Set(n.toLowerCase().replace(/\(.*?\)/g,' ').replace(/[^a-z ]/g,' ').split(/\s+/).filter(w=>w.length>2&&!FAC_STOP.has(w)).map(w=>w.replace(/s$/,'')))}
+function facSame(a,b){const A=facWords(a),B=facWords(b);if(!A.size||!B.size)return false;let n=0;A.forEach(w=>{if(B.has(w))n++});return n>=Math.min(2,Math.min(A.size,B.size))&&n/Math.min(A.size,B.size)>=0.5}
+function facOn(day){const m=day.slice(0,7);const d=store.get('facEv_'+m,{});
+  const cal=((d&&d.events)||[]).filter(e=>e.d===day).map(e=>({...e})),nl=((d&&d.nl&&d.nl.events)||[]).filter(e=>e.d===day);
+  const out=[],seen=new Set();cal.forEach(e=>{const k=e.t+'|'+e.n.toLowerCase();if(!seen.has(k)){seen.add(k);out.push(e)}});
+  nl.forEach(e=>{const twin=out.find(c=>facSame(c.n,e.n));if(twin){twin.hi=true;if(!twin.t&&e.t)twin.t=e.t}else if(!out.some(c=>c.t===e.t&&c.n===e.n))out.push(e)});
+  return out.sort((a,b)=>a.t<b.t?-1:1)}
 function facBdays(day){const d=store.get('facEv_'+day.slice(0,7),{});return ((d&&d.nl&&d.nl.birthdays)||[]).filter(b=>b.d===day).map(b=>b.n)}
 function facRotm(){const d=store.get('facEv_'+ym(),{});return d&&d.nl&&d.nl.rotm}
 function facToday(){return facOn(today())}
