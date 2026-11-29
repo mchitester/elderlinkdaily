@@ -1,4 +1,4 @@
-import { RkRoom, rkRoute } from './rkroom.js';
+import { RkRoom, rkRoute, rkList } from './rkroom.js';
 export { RkRoom };
 // Elder Link Daily worker: static files, Range support for audio, and Laurie's voice (/tts).
 const VOICE_ID = 'Rfr8Cn9daYiYJv4iZLHl';
@@ -458,8 +458,7 @@ async function famRoute(request, env, url) {
   return J({ ok: false }, 404);
 }
 async function rkFamily(env, hh, first) {
-  const l = await env.VOICE.list({ prefix: `rkroom:${hh}:` });
-  const games = (await Promise.all(l.keys.map(k => env.VOICE.get(k.name, 'json')))).filter(g => g && g.status === 'play').sort((a, b) => b.updated - a.updated).slice(0, 6);
+  const games = (await rkList(env, hh)).filter(g => g.status === 'play').slice(0, 6);
   const sons = hh === 'main' ? ['Bill', 'Bob', 'David', 'Marty', 'Ricky'] : [];
   return `<section class="top"><h2>🀄 Rummikub with ${esc(first)}</h2>
   ${games.length ? `<ul>${games.map(g => `<li><span>${esc(g.names.join(', '))}<br><small class="u">${g.turnName ? (g.turn === g.mama ? `${esc(first)}’s turn` : `${esc(g.turnName)}’s turn`) : ''}</small></span><a class="mini" style="text-decoration:none" href="/rummikub/?g=${g.code}">Open ›</a></li>`).join('')}</ul>` : '<p class="u">No games going right now.</p>'}

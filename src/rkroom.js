@@ -11,7 +11,8 @@ export class RkRoom {
   async save() { this.g.ver++; this.g.updated = Date.now(); await this.state.storage.put('g', this.g); await this.index(); }
   async index() {
     const g = this.g, cur = g.seats[g.turn];
-    await this.env.VOICE.put(`rkroom:${g.hh}:${g.code}`, JSON.stringify({ code: g.code, status: g.status, names: g.seats.map(s => s.name), kinds: g.seats.map(s => s.kind), mama: g.seats.findIndex(s => s.mama), turn: g.turn, turnName: cur && cur.name, winner: g.winner, updated: g.updated, last: g.log.slice(-1)[0] }), { expirationTtl: 30 * 86400 });
+    const sum = { code: g.code, status: g.status, names: g.seats.map(s => s.name), kinds: g.seats.map(s => s.kind), mama: g.seats.findIndex(s => s.mama), turn: g.turn, turnName: cur && cur.name, winner: g.winner, updated: g.updated, last: g.log.slice(-1)[0] };
+    try { await this.env.RK.get(this.env.RK.idFromName('idx:' + g.hh)).fetch('https://rk/idxput', { method: 'POST', body: JSON.stringify(sum) }); } catch (e) {}
   }
   seatByTok(tok) { return tok ? this.g.seats.findIndex(s => s.tok && s.tok === tok) : -1; }
   view(i) {
@@ -80,6 +81,8 @@ export class RkRoom {
   async handle(request) {
     const url = new URL(request.url), act = url.pathname.split('/').pop();
     const body = request.method === 'POST' ? JSON.parse((await request.text()) || '{}') : {};
+    if (act === 'idxput') { const m = (await this.state.storage.get('idx')) || {}; m[body.code] = body; const keep = Object.values(m).sort((a, b) => b.updated - a.updated).slice(0, 40); const n = {}; keep.forEach(x => n[x.code] = x); await this.state.storage.put('idx', n); return J({ ok: true }); }
+    if (act === 'idxget') { const m = (await this.state.storage.get('idx')) || {}; return J(Object.values(m).filter(x => Date.now() - x.updated < 30 * 864e5).sort((a, b) => b.updated - a.updated)); }
     if (act === 'init') {
       if (await this.load()) return J({ ok: false, why: 'exists' }, 409);
       const pool = newPool(); const seats = body.seats.map(s => ({ name: String(s.name).slice(0, 20), kind: s.kind === 'bot' ? 'bot' : 'human', mama: !!s.mama, level: s.level, rack: pool.splice(0, 14), opened: false, tok: null }));
@@ -124,6 +127,7 @@ export class RkRoom {
   }
 }
 
+export async function rkList(env, hh) { const r = await env.RK.get(env.RK.idFromName('idx:' + hh)).fetch('https://rk/idxget'); return (await r.json()).slice(0, 12); }
 /* worker-side routes: /rkapi/new, /rkapi/mine, /rkapi/g/<code>/<act> */
 export async function rkRoute(request, env, url) {
   const parts = url.pathname.split('/').filter(Boolean);
@@ -138,9 +142,7 @@ export async function rkRoute(request, env, url) {
   }
   if (parts[1] === 'mine') {
     const hh = (url.searchParams.get('h') || 'main').replace(/[^a-z0-9]/g, '') || 'main';
-    const l = await env.VOICE.list({ prefix: `rkroom:${hh}:` });
-    const out = (await Promise.all(l.keys.map(k => env.VOICE.get(k.name, 'json')))).filter(Boolean).sort((a, b) => b.updated - a.updated).slice(0, 12);
-    return J(out);
+    return J(await rkList(env, hh));
   }
   if (parts[1] === 'g' && parts[2]) {
     const code = parts[2].toUpperCase().replace(/[^A-Z0-9]/g, ''); const stub = env.RK.get(env.RK.idFromName(code));
