@@ -157,9 +157,13 @@ async function drawTile(){work=null;sel.clear();clearErr();busy=true;const r=awa
   if(r.drew!=null){const t=tile(r.drew);errMsg='';const m=`You drew ${t.j?'a joker!':'a '+COLN[t.c]+' '+t.n+'.'}`;document.querySelector('.status').textContent=m;speak(m)}}
 async function nudge(){await api('nudge',{});const b=[...document.querySelectorAll('#btns button')].find(x=>x.textContent.includes('Remind'));if(b){b.textContent='✔ Reminded';b.disabled=true}}
 function hint(){clearErr();const me=V.seats[V.me];const rack=myRack();const sets=findSets(rack);
-  if(!me.opened){const pts=sets.reduce((a,s)=>a+checkSet(s).pts,0);if(!sets.length||pts<30){errMsg=sets.length?`Your sets only add up to ${pts} points. You need 30 to start, so draw a tile this time.`:'No sets in your tiles yet. Draw a tile this time.';speak(errMsg);render();return}}
+  if(!me.opened){const oldK=new Set(V.table.map(x=>x.slice().sort((a,b)=>a-b).join(',')));const placed=(work||[]).filter(x=>!oldK.has(x.slice().sort((a,b)=>a-b).join(','))).reduce((a,x)=>a+(checkSet(x).ok?checkSet(x).pts:0),0);
+    const pts=placed+sets.reduce((a,s)=>a+checkSet(s).pts,0);
+    if(placed>=30&&!sets.length){errMsg='';render();document.querySelector('.status').textContent=`That’s ${placed} points. Tap ✔ Done!`;speak(`That’s ${placed} points. Tap done!`);return}
+    if(pts<30){errMsg=placed?`You have ${placed} points down, and only ${pts} in all. You need 30, so tap Undo all and draw a tile.`:sets.length?`Your sets only add up to ${pts} points. You need 30 to start, so draw a tile this time.`:'No sets in your tiles yet. Draw a tile this time.';speak(errMsg);render();return}}
   if(sets.length){sel=new Set(sets[0]);errMsg='';render();document.querySelector('.status').textContent='Try these tiles together. Now tap “＋ New set”.';speak('Try these tiles together. Then tap new set.');return}
   const tbl=work||V.table;for(const id of rack)for(let i=0;i<tbl.length;i++)if(checkSet(tbl[i].concat([id])).ok){sel=new Set([id]);render();document.querySelector('.status').textContent='This tile fits on a set on the table. Tap that set.';speak('This tile fits on a set on the table. Tap that set.');return}
+  if(work&&work.flat().some(id=>!V.table.flat().includes(id))){errMsg='';render();document.querySelector('.status').textContent='Looks good! Tap ✔ Done.';speak('Looks good! Tap done.');return}
   errMsg='No easy play this turn. Draw a tile.';speak(errMsg);render()}
 async function again(){const seats=V.seats.map(s=>({name:s.name,kind:s.kind,mama:s.mama}));const me=V.me;
   const r=await fetch('/rkapi/new',{method:'POST',body:JSON.stringify({hh:P.get('h')||'main',seats,claim:me,mamaTok:IN_APP?MT:undefined})}).then(r=>r.json());
