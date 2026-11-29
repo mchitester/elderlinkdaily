@@ -460,6 +460,7 @@ async function famRoute(request, env, url) {
   }
   if (p === '/fam-twilio' && request.method === 'POST' && await adminOk(url)) { const b = JSON.parse(await request.text()); if (!/^AC[0-9a-f]{32}$/.test(b.sid || '') || !b.token || !/^\+1\d{10}$/.test(b.from || '')) return J({ ok: false }, 400); await env.VOICE.put('cfg:twilio', JSON.stringify({ sid: b.sid, token: b.token, from: b.from })); return J({ ok: true }); }
   if (p === '/fam-smstest' && request.method === 'POST' && await adminOk(url)) { const b = JSON.parse(await request.text()); return J(await sendSms(env, normPhone(b.to), b.body || 'Elder Link Daily: test message. Reply STOP to opt out, HELP for help.')); }
+  if (p === '/fam-turn' && request.method === 'POST' && await adminOk(url)) { const b = JSON.parse(await request.text()); if (!b.id || !b.token) return J({ ok: false }, 400); await env.VOICE.put('cfg:turn', JSON.stringify({ id: String(b.id).trim(), token: String(b.token).trim() })); return J({ ok: true }); }
   if (p === '/fam-tfcheck' && await adminOk(url)) return J(await tfStatus(env));
   if (p === '/fam-test' && await adminOk(url)) { await dailyTexts(env); return J({ ok: true }); }
   return J({ ok: false }, 404);
