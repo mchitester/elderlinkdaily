@@ -63,6 +63,6 @@ $('sendBtn').onclick=async()=>{if(!blob)return;$('sendBtn').disabled=true;
   catch(e){$('msg').textContent='Couldn’t send ('+e.message+'). Check the internet and tap Send again.'}finally{$('sendBtn').disabled=false}};
 $('prevBtn').onclick=()=>{i--;show()};$('skipBtn').onclick=()=>{i++;show()};
 fetch('/rec-list?'+AUTH).then(r=>{if(r.status===403){document.body.innerHTML='<div class="wrap"><h1>This link isn’t complete.</h1><p class="sub">Please use the full link from the app’s Settings, or the one Marty sent you.</p></div>';throw 0}return r.json()}).then(a=>{done=new Set(a);
-  if(!localStorage.getItem('lrb_i'+HH)){const f=L.findIndex(x=>!done.has(norm(x.t)));i=f<0?0:f}show()}).catch(()=>{});
+  {const f=L.findIndex(x=>!done.has(norm(x.t)));i=f<0?0:f}show()}).catch(()=>{});
 show();
 </script></body></html>
