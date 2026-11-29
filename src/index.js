@@ -1,5 +1,7 @@
 import { RkRoom, rkRoute, rkList, rkReminders } from './rkroom.js';
 export { RkRoom };
+import { VcRoom, vcRoute } from './vcroom.js';
+export { VcRoom };
 // Elder Link Daily worker: static files, Range support for audio, and Laurie's voice (/tts).
 const VOICE_ID = 'Rfr8Cn9daYiYJv4iZLHl';
 const VER = 'v3';
@@ -397,6 +399,11 @@ async function tfStatus(env) {
     await env.VOICE.put('tfstat', JSON.stringify(st)); return st;
   } catch (e) { return prev; }
 }
+async function textByName(env, hh, name, body) {
+  const tf = await env.VOICE.get('tfstat', 'json'); if (!tf || tf.status !== 'TWILIO_APPROVED') return false;
+  const subs = (await env.VOICE.get('fsub:' + hh, 'json')) || []; const p = subs.find(x => x.name.toLowerCase().split(' ')[0] === String(name).toLowerCase().split(' ')[0]); if (!p) return false;
+  const r = await sendSms(env, p.phone, 'Elder Link Daily: ' + body + ' Reply STOP to opt out.'); return r.ok;
+}
 async function dailyTexts(env) {
   const subs = await env.VOICE.list({ prefix: 'fsub:' });
   for (const k of subs.keys) {
@@ -594,6 +601,7 @@ export default {
     if (url.pathname === '/report' && request.method === 'POST') return saveReport(request, env);
     if (url.pathname === '/family') return familyPage(env, url);
     if (url.pathname.startsWith('/fam-')) return famRoute(request, env, url);
+    if (url.pathname.startsWith('/vc/')) return vcRoute(request, env, url, { textByName });
     if (url.pathname.startsWith('/rkapi/')) return rkRoute(request, env, url);
     if (url.pathname === '/tts') {
       try { return await tts(request, env, url); } catch (e) { return new Response('error', { status: 500 }); }

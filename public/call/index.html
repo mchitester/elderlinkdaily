@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Video call · Elder Link Daily</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#1b2238;color:#fff;font-family:-apple-system,system-ui,"Segoe UI",sans-serif;overflow:hidden}
+#grid{position:absolute;inset:0 0 110px 0;display:grid;gap:10px;padding:10px}
+.tile{position:relative;background:#2a3352;border-radius:20px;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.tile video{width:100%;height:100%;object-fit:cover;background:#2a3352}
+.tile .nm{position:absolute;left:12px;bottom:12px;background:#000a;padding:6px 14px;border-radius:12px;font-size:clamp(1rem,2.6vw,1.6rem);font-weight:700}
+.tile .ini{font-size:clamp(3rem,12vw,8rem);font-weight:800;color:#c9d3f0}
+.tile.off video{display:none}
+#me{position:absolute;right:14px;bottom:124px;width:min(26vw,220px);aspect-ratio:4/3;border-radius:16px;overflow:hidden;border:3px solid #fff;background:#2a3352;z-index:5}
+#me video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+#me .nm{position:absolute;left:6px;bottom:6px;background:#000a;padding:2px 8px;border-radius:8px;font-size:.9rem}
+#bar{position:absolute;left:0;right:0;bottom:0;height:110px;display:flex;gap:14px;align-items:center;justify-content:center;padding-bottom:env(safe-area-inset-bottom);background:#141a2c}
+#bar button{font:inherit;font-weight:800;font-size:1.25rem;min-height:72px;min-width:120px;border-radius:20px;border:0;padding:0 22px;cursor:pointer;background:#e8ecf7;color:#1b2238}
+#bar button.off{background:#6b7180;color:#fff}
+#bar .end{background:#d93636;color:#fff;min-width:190px}
+#wait{position:absolute;inset:0 0 110px 0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-size:clamp(1.4rem,4vw,2.4rem);font-weight:700;padding:20px}
+#wait small{font-size:1.1rem;font-weight:500;opacity:.8;margin-top:12px}
+#start{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#1b2238;z-index:9;text-align:center;padding:20px}
+#start button{font:inherit;font-size:1.6rem;font-weight:800;min-height:84px;padding:0 40px;border-radius:24px;border:0;background:#2f8a5f;color:#fff}
+#start input{font:inherit;font-size:1.3rem;padding:14px;border-radius:14px;border:0;width:min(90vw,360px);text-align:center}
+.dot{display:inline-block;animation:b 1.2s infinite}.dot:nth-child(2){animation-delay:.2s}.dot:nth-child(3){animation-delay:.4s}@keyframes b{50%{opacity:.2}}
+</style></head><body>
+<div id="grid"></div><div id="wait"></div><div id="me" style="display:none"><video muted playsinline autoplay></video><div class="nm">You</div></div>
+<div id="bar"><button id="mic">🎤 Mute</button><button id="cam">📷 Camera off</button><button class="end" id="end">📞 Hang up</button></div>
+<div id="start"></div>
+<script src="/vc.js"></script>
+<script>
+const Q=new URLSearchParams(location.search),APP=!!Q.get('app'),ROOM=Q.get('room')||'',TO=(Q.get('to')||'').split(',').filter(Boolean),H=Q.get('h')||'';
+let NAME=Q.get('name')||localStorage.getItem('famFrom')||'';
+const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function startScreen(){const s=$('start');
+  if(!ROOM){s.innerHTML='<div style="font-size:1.6rem">This call link is missing its room.</div>';return}
+  s.innerHTML=`<div style="font-size:4rem">📹</div><div style="font-size:1.8rem;font-weight:800">Join the video call</div>${NAME?'':'<input id="nm" placeholder="Your name">'}<button id="go">📹 Join now</button><div style="opacity:.75">Tap “Allow” if it asks for the camera and microphone.</div>`;
+  $('go').onclick=()=>{if(!NAME){NAME=($('nm').value||'').trim();if(!NAME){$('nm').focus();return}try{localStorage.setItem('famFrom',NAME)}catch(e){}}s.remove();join()}}
+function render(){const ps=VC.peers,g=$('grid'),n=ps.length;
+  const cols=n<=1?1:n<=4?2:3,rows=Math.max(1,Math.ceil(n/cols));g.style.gridTemplateColumns=`repeat(${cols},1fr)`;g.style.gridTemplateRows=`repeat(${rows},1fr)`;
+  const keep=new Set(ps.map(p=>p.id));[...g.children].forEach(c=>{if(!keep.has(c.dataset.id))c.remove()});
+  ps.forEach(p=>{let t=g.querySelector(`[data-id="${p.id}"]`);if(!t){t=document.createElement('div');t.className='tile';t.dataset.id=p.id;t.innerHTML='<video playsinline autoplay></video><div class="ini"></div><div class="nm"></div>';g.append(t)}
+    t.classList.toggle('off',p.cam===false);t.querySelector('.nm').textContent=(p.mic===false?'🔇 ':'')+p.name+(VC.live(p)?'':' · connecting…');t.querySelector('.ini').textContent=p.cam===false?p.name.slice(0,1):'';VC.attach(t.querySelector('video'),p.stream,false)});
+  $('wait').style.display=n?'none':'flex';
+  $('wait').innerHTML=TO.length?`Calling ${esc(TO.join(' and '))}<span><span class="dot">.</span><span class="dot">.</span><span class="dot">.</span></span><small>They’ll show up here when they join.</small>`:`Waiting for the others to join<span><span class="dot">.</span><span class="dot">.</span><span class="dot">.</span></span>`;
+  $('mic').textContent=VC.mic?'🎤 Mute':'🔇 Unmute';$('mic').classList.toggle('off',!VC.mic);$('cam').textContent=VC.cam?'📷 Camera off':'📷 Camera on';$('cam').classList.toggle('off',!VC.cam)}
+function join(){$('wait').innerHTML='Starting the camera<span class="dot">.</span><span class="dot">.</span><span class="dot">.</span>';
+  VC.start({room:ROOM,name:NAME,onChange:render,onLocal:s=>{if(s&&s.getVideoTracks().length){$('me').style.display='';VC.attach($('me').querySelector('video'),s,true)}render()},
+    onError:w=>{if(w==='nomedia')$('wait').innerHTML='We couldn’t use the camera or microphone.<small>Check that they’re allowed for this website in Settings, then try again.</small>'}})}
+$('mic').onclick=()=>{VC.setMic(!VC.mic)};$('cam').onclick=()=>{VC.setCam(!VC.cam);$('me').style.opacity=VC.cam?1:.35};
+$('end').onclick=()=>{VC.stop();if(H)fetch('/vc/ring?h='+encodeURIComponent(H),{method:'POST',body:JSON.stringify({cancel:true})}).catch(()=>{});
+  if(APP){parent.postMessage({vc:'hangup'},'*');return}document.body.innerHTML='<div id="start"><div style="font-size:4rem">👋</div><div style="font-size:2rem;font-weight:800">Call ended</div><button onclick="location.reload()">📹 Join again</button></div>'};
+if(Q.get('auto')&&NAME&&ROOM){$('start').remove();join()}else startScreen();
+</script></body></html>
