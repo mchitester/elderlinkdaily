@@ -598,14 +598,14 @@ const GAMES=[
  {t:'Word Search',d:'Find the hidden words',ic:'🔎',fn:()=>wordSearch()},
  {t:'Mahjong',d:'Match pairs of free tiles (easy version)',ic:'🀄',fn:()=>mahjong()},
  {t:'Number Tiles',d:'Make runs and sets, Rummikub style',ic:'🔢',fn:()=>numberTiles()},
- {t:'Rummikub',d:'Play the real game against '+((S.others&&S.others[0])||'Ruby'),ic:'🧮',fn:()=>rummikub()},
+ {t:'Rummikub',d:'The full game, with family or the computer',ic:'🀄',fn:()=>rkLobby()},
  {t:'Solitaire',d:'One up or one down',ic:'🂡',fn:()=>solitaire()},
  {t:'Word Builder',d:'Make words from letter tiles',ic:'🔤',fn:()=>wordBuilder()},
  {t:'Crazy Eights',d:'Match the suit or the number',ic:'🃏',fn:()=>crazy()},
  {t:'Left Right Center',d:'Roll the dice and pass the chips',ic:'🎲',fn:()=>lrc()},
  {t:'Whodunit',d:'Listen to the clues and solve the case',ic:'🕵️',fn:()=>whodunit()},
 ];
-const APP_VERSION='10.2',APP_DATE='November 27, 2026';
+const APP_VERSION='10.3',APP_DATE='November 27, 2026';
 let homeTab='today';
 function home(tab){if(typeof tab==='string')homeTab=tab;stopTimers();inGame=false;document.querySelectorAll('.ov').forEach(o=>o.remove());if(!S.name.trim())return welcome();app.innerHTML='';
   const hr=new Date().getHours();const g=hr<12?'Good morning':hr<17?'Good afternoon':'Good evening';
@@ -620,6 +620,7 @@ function home(tab){if(typeof tab==='string')homeTab=tab;stopTimers();inGame=fals
   else if(homeTab==='play'){if(S.autoplay){sessionStarted=false;featured=pickFeatured()}
     pane=h('div',{class:'pane'},h('div',{class:'ptitle'},`🎲 Let’s have fun, ${N()}!`),
       h('div',{class:'stars'},wins?`⭐ You've won ${wins} game${wins>1?'s':''} today!`:'Ready for a game?'),
+      rkFeature(),
       S.autoplay?h('div',{class:'playbox'},h('div',{class:'msg',style:'margin:4px'},`First up: ${featured.ic} ${featured.t}`),h('button',{class:'btn good playbtn',onclick:nextGame},"▶ Let's play!"))
         :h('div',{class:'games'},GAMESon().map(x=>h('button',{class:'gtile',onclick:()=>{beep('tap');x.fn()}},h('div',{class:'ic'},x.ic),h('div',{},h('b',{},x.t),h('span',{},x.d))))),
       h('div',{class:'row homebtns'},h('button',{class:'btn',onclick:movieNight},'🎟️ Movie Night')))}
@@ -1432,7 +1433,47 @@ function numberTiles(){const body=frame('Number Tiles',{lvKey:'nt',onLevel:numbe
   draw()}
 
 
-/* ---------- Rummikub (vs. computer) ---------- */
+/* ---------- Rummikub: full game, online with family ---------- */
+let rkGames=[];
+function rkTok(){let t=store.get('rkTok','');if(!t){t=Array.from(crypto.getRandomValues(new Uint8Array(12)),x=>'abcdefghjkmnpqrstuvwxyz23456789'[x%31]).join('');store.set('rkTok',t)}return t}
+function rkHH(){return store.get('household','')||'main'}
+function rkMine(cb){if(!LV_SITE){cb&&cb([]);return}fetch(`/rkapi/mine?h=${rkHH()}`,{cache:'no-store'}).then(r=>r.json()).then(L=>{rkGames=(L||[]).filter(g=>g.mama>=0);cb&&cb(rkGames)}).catch(()=>cb&&cb(rkGames))}
+function rkOthers(g){return g.names.filter((n,k)=>k!==g.mama).join(' and ')}
+function rkFeature(){const box=h('div',{class:'card-box',style:'display:flex;align-items:center;gap:16px;padding:14px 18px;margin:8px auto 10px;max-width:760px;cursor:pointer;border:3px solid #c9962b',onclick:()=>{beep('tap');rkLobby()}});
+  const draw=()=>{const mine=rkGames.find(g=>g.status==='play'&&g.turn===g.mama);const any=rkGames.find(g=>g.status==='play');box.innerHTML='';
+    box.append(h('div',{style:'font-size:3.4rem'},'🀄'),h('div',{style:'flex:1;text-align:left'},h('div',{style:'font-size:1.7rem;font-weight:800;font-family:var(--serif,Georgia,serif)'},'Rummikub'),
+      h('div',{style:'font-size:1.15rem;color:'+(mine?'#2f6b4f;font-weight:700':'var(--muted)')},mine?`👉 It’s your turn with ${rkOthers(mine)}!`:any?`Game going with ${rkOthers(any)}`:'Play the family, or the computer')),
+      h('button',{class:'btn good',style:'min-height:64px;font-size:1.3rem;padding:0 26px'},mine?'▶ Your turn':'▶ Play'));fitHome&&fitHome()};
+  draw();rkMine(draw);return box}
+function rkOpen(code){stopSay();inGame=true;const L=h('div',{class:'exlayer',style:'padding:0;background:#f3ecdf;display:block'});
+  const f=h('iframe',{src:`/rummikub/?g=${code}&app=1&mt=${rkTok()}&h=${rkHH()}`,style:'border:0;width:100%;height:100%;display:block'});L.append(f);document.body.append(L);
+  window.rkClose=()=>{L.remove();inGame=false;rkMine(()=>home('play'))};statAdd('rummikub')}
+function rkNew(seats){const body={hh:rkHH(),seats,claim:0,mamaTok:rkTok()};
+  fetch('/rkapi/new',{method:'POST',body:JSON.stringify(body)}).then(r=>r.json()).then(r=>{if(!r.ok){modal('Hmm…',r.why||'Could not start the game. Check the internet and try again.',[['OK',()=>{},'good']]);return}rkOpen(r.code)}).catch(()=>modal('No internet?','Rummikub needs the internet to play. You can play the practice game instead.',[['Practice game',rummikub,'good'],['Back',()=>{},'alt']]))}
+function rkLobby(){const body=frame('Rummikub');const box=h('div',{style:'max-width:760px;margin:0 auto'});body.append(box);
+  const fam=isDoris()?SONS.slice():[];const comp=(S.others&&S.others[0])||'Ruby';
+  const draw=()=>{box.innerHTML='';const live=rkGames.filter(g=>g.status==='play');
+    if(live.length){box.append(h('div',{class:'ptitle',style:'font-size:1.5rem'},'Your games'));
+      live.forEach(g=>box.append(h('button',{class:'btn '+(g.turn===g.mama?'good':''),style:'display:block;width:100%;min-height:70px;font-size:1.3rem;margin:8px 0;text-align:left;padding:10px 20px',onclick:()=>rkOpen(g.code)},
+        `🀄 With ${rkOthers(g)}`,h('div',{style:'font-size:1rem;font-weight:500;margin-top:4px'},g.turn===g.mama?'👉 Your turn!':`Waiting for ${g.turnName}…`))))}
+    box.append(h('div',{class:'ptitle',style:'font-size:1.5rem;margin-top:16px'},'Start a new game'));
+    const picked=new Set();const chips=h('div',{style:'display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:8px 0'});
+    const drawChips=()=>{chips.innerHTML='';fam.concat(['🤖 '+comp]).forEach(n=>{const on=picked.has(n);chips.append(h('button',{style:`min-height:60px;padding:0 20px;border-radius:14px;font-size:1.25rem;font-weight:700;border:3px solid ${on?'#2f6b4f':'#c9bfae'};background:${on?'#e3f1e8':'#fff'}`,onclick:()=>{on?picked.delete(n):picked.size<3&&picked.add(n);beep('tap');drawChips()}},(on?'☑ ':'☐ ')+n))});
+      go.disabled=!picked.size};
+    const go=h('button',{class:'btn good',style:'min-height:72px;font-size:1.4rem;padding:0 34px;margin-top:6px',onclick:()=>{const seats=[{name:N(),kind:'human',mama:true}];[...picked].forEach(n=>seats.push(n.startsWith('🤖')?{name:comp,kind:'bot'}:{name:n,kind:'human'}));beep('good');rkNew(seats)}},'▶ Start the game');
+    box.append(h('div',{class:'msg'},fam.length?'Who would you like to play with? (up to 3)':'Pick a player:'),chips,h('div',{class:'row'},go),
+      fam.length?h('div',{class:'msg small',style:'margin-top:8px'},'Family players get the game on their phones. Everyone takes their turn whenever they can, even over a few days.'):null,
+      h('div',{class:'row',style:'margin-top:18px'},h('button',{class:'btn alt',onclick:rummikub},'🧮 Quick practice game (easier)')));
+    drawChips()};
+  draw();rkMine(draw)}
+function rkCheck(){if(!LV_SITE||inGame||document.querySelector('.ov,.exlayer,.splash'))return;rkMine(L=>{const g=L.find(g=>g.status==='play'&&g.turn===g.mama);if(!g)return;
+  const key='rkSeen_'+g.code+'_'+g.updated;if(store.get(key,false))return;store.set(key,true);
+  const others=rkOthers(g),isNew=g.last&&/^New game/.test(g.last.txt);beep('good');
+  sayParts(isNew?`${N()}, your family wants to play Rummikub with you!`:`${N()}, it’s your turn in Rummikub!`,isNew?`${others} started a game.`:`${others} just played.`);
+  modal(isNew?`🀄 ${others} wants to play Rummikub!`:`🀄 Your turn in Rummikub!`,isNew?`${others} started a game with you.`:`${others} just played. Take your turn whenever you’re ready.`,[['▶ Play now',()=>{stopSay();rkOpen(g.code)},'good'],['Later',()=>stopSay(),'alt']],h('div',{style:'font-size:4rem'},'🀄'))})}
+setTimeout(rkCheck,15000);setInterval(rkCheck,90000);
+
+/* ---------- Rummikub practice (vs. computer, simpler) ---------- */
 function rkValid(ts){if(ts.length<3)return false;const ns=ts.map(t=>t.n),cs=ts.map(t=>t.c);
   if(ns.every(x=>x===ns[0]))return new Set(cs).size===cs.length&&ts.length<=4;
   if(cs.every(x=>x===cs[0])){const s=ns.slice().sort((a,b)=>a-b);for(let i=1;i<s.length;i++)if(s[i]!==s[i-1]+1)return false;return true}return false}
@@ -1449,7 +1490,7 @@ function rkFindSets(R){/* greedy: all valid sets from rack, biggest first, no ov
   let s;while((s=find())){out.push(s);const ids=new Set(s.map(t=>t.id));pool=pool.filter(t=>!ids.has(t.id))}return out}
 function rkFits(set,t){return rkValid(set.concat([t]))}
 
-function rummikub(){const body=frame('Rummikub',{lvKey:'rk',levels:['Easy','Regular'],onLevel:rummikub});const lv=getLv('rk');
+function rummikub(){const body=frame('Rummikub practice',{lvKey:'rk',levels:['Easy','Regular'],onLevel:rummikub});const lv=getLv('rk');
   const opp=(S.others&&S.others[0])||'Ruby';const need=lv===0?0:30;
   let id=0;const bag=[];for(let k=0;k<(lv===0?1:2);k++)for(let c=0;c<4;c++)for(let n=1;n<=13;n++)bag.push({id:id++,n,c});shuffle(bag);
   const deal=lv===0?10:14;let rack=bag.splice(0,deal),comp=bag.splice(0,deal),table=[],opened=false,cOpened=false,sel=new Set(),turnStart=null,newSets=0,over=false;

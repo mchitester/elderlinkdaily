@@ -1,3 +1,5 @@
+import { RkRoom, rkRoute } from './rkroom.js';
+export { RkRoom };
 // Elder Link Daily worker: static files, Range support for audio, and Laurie's voice (/tts).
 const VOICE_ID = 'Rfr8Cn9daYiYJv4iZLHl';
 const VER = 'v3';
@@ -455,6 +457,26 @@ async function famRoute(request, env, url) {
   if (p === '/fam-test' && await adminOk(url)) { await dailyTexts(env); return J({ ok: true }); }
   return J({ ok: false }, 404);
 }
+async function rkFamily(env, hh, first) {
+  const l = await env.VOICE.list({ prefix: `rkroom:${hh}:` });
+  const games = (await Promise.all(l.keys.map(k => env.VOICE.get(k.name, 'json')))).filter(g => g && g.status === 'play').sort((a, b) => b.updated - a.updated).slice(0, 6);
+  const sons = hh === 'main' ? ['Bill', 'Bob', 'David', 'Marty', 'Ricky'] : [];
+  return `<section class="top"><h2>🀄 Rummikub with ${esc(first)}</h2>
+  ${games.length ? `<ul>${games.map(g => `<li><span>${esc(g.names.join(', '))}<br><small class="u">${g.turnName ? (g.turn === g.mama ? `${esc(first)}’s turn` : `${esc(g.turnName)}’s turn`) : ''}</small></span><a class="mini" style="text-decoration:none" href="/rummikub/?g=${g.code}">Open ›</a></li>`).join('')}</ul>` : '<p class="u">No games going right now.</p>'}
+  <h3>Start a game with ${esc(first)}</h3>
+  <div class="f"><input id="rkme" placeholder="Your name"></div>
+  ${sons.length ? `<p class="u" style="margin:8px 0 2px">Add more family (they’ll join from their phones):</p><div class="f">${sons.map(n => `<label style="font-size:1rem"><input type="checkbox" class="rkf" value="${n}" style="width:auto;min-width:0"> ${n}</label>`).join(' ')}</div>` : ''}
+  <label style="display:block;margin-top:6px"><input type="checkbox" id="rkbot" style="width:auto;min-width:0"> Add a computer player</label>
+  <button onclick="rkStart()">🀄 Start the game</button><p class="u">${esc(first)} gets a pop-up on her iPad to play. Everyone takes their turn whenever they can, even over a few days.</p>
+  <script>
+  const rkM=${JSON.stringify(first)},rkH=${JSON.stringify(hh)};rkme.value=localStorage.getItem('famFrom')||'';
+  async function rkStart(){const me=rkme.value.trim();if(!me){alert('Please type your name.');return}localStorage.setItem('famFrom',me);
+    const seats=[{name:rkM,kind:'human',mama:true},{name:me,kind:'human'}];document.querySelectorAll('.rkf:checked').forEach(c=>{if(c.value.toLowerCase()!==me.toLowerCase())seats.push({name:c.value,kind:'human'})});
+    if(rkbot.checked)seats.push({name:'Ruby',kind:'bot'});
+    const r=await fetch('/rkapi/new',{method:'POST',body:JSON.stringify({hh:rkH,seats:seats.slice(0,4),claim:1})}).then(r=>r.json());
+    if(!r.ok){alert(r.why||'Could not start the game.');return}localStorage.setItem('rk_tok_'+r.code,r.tok);location.href='/rummikub/?g='+r.code}
+  </script></section>`;
+}
 async function familyTop(env, hh, url) {
   const info = await famInfo(env, hh); if (!info.f) return '';
   const days = await facDays(env, info.f, etDay(-1), 9); const [y, ...ahead] = days;
@@ -486,6 +508,7 @@ async function familyTop(env, hh, url) {
     const text=prompt('Message for ${esc(first)} (Laurie will read it to her):',"Don't forget "+b.dataset.t+' '+b.dataset.w+'! Love you.');if(!text)return;const r=await post('/fam-msg',{from,text});b.textContent=r.ok?'✔ Sent':'Try again'}
   async function note(){const from=localStorage.getItem('famFrom')||prompt('Your name:');if(!from)return;localStorage.setItem('famFrom',from);const text=document.getElementById('nt').value.trim();if(!text)return;const r=await post('/fam-msg',{from,text});document.getElementById('nm').textContent=r.ok?'✔ Sent. It will pop up on her iPad within 10 minutes.':'Try again';if(r.ok)nt.value=''}
   </script>
+  ${await rkFamily(env, hh, first)}
   <section class="top"><h2>💌 Send ${esc(first)} a note</h2><p class="u">It pops up on her iPad and Laurie reads it to her.</p><textarea id="nt" rows="2" placeholder="Thinking of you, Mom!"></textarea><button onclick="note()">Send</button><p id="nm" class="u"></p></section>`;
 }
 
@@ -572,6 +595,7 @@ export default {
     if (url.pathname === '/report' && request.method === 'POST') return saveReport(request, env);
     if (url.pathname === '/family') return familyPage(env, url);
     if (url.pathname.startsWith('/fam-')) return famRoute(request, env, url);
+    if (url.pathname.startsWith('/rkapi/')) return rkRoute(request, env, url);
     if (url.pathname === '/tts') {
       try { return await tts(request, env, url); } catch (e) { return new Response('error', { status: 500 }); }
     }

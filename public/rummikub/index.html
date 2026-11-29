@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Rummikub · Elder Link Daily</title>
+<style>
+:root{--bg:#f3ecdf;--card:#fffdf8;--ink:#1d2b4a;--muted:#6b6458;--green:#2f6b4f;--gold:#c9962b;--t0:#1f1f1f;--t1:#c62828;--t2:#1559b5;--t3:#e07000}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:10px 10px 140px}
+h1{font-family:Georgia,serif;font-size:1.6rem;margin:6px 0 10px;display:flex;align-items:center;gap:10px}
+.players{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.pl{background:var(--card);border:2px solid #e3dccd;border-radius:14px;padding:6px 12px;font-weight:700;font-size:1rem}
+.pl.turn{border-color:var(--green);background:#e3f1e8;box-shadow:0 0 0 3px #2f6b4f33}
+.pl small{font-weight:500;color:var(--muted)}
+.status{background:var(--card);border-radius:14px;padding:10px 14px;font-size:1.2rem;font-weight:700;margin-bottom:8px;min-height:48px}
+.status.mine{background:#e3f1e8;color:#174a33}
+.status.err{background:#fdecec;color:#8a1f1f}
+.log{font-size:.95rem;color:var(--muted);margin:0 2px 8px}
+.board{background:#2f6b4f;border-radius:18px;padding:12px;display:flex;flex-wrap:wrap;gap:12px;align-content:flex-start;min-height:180px}
+.set{background:#ffffff22;border:3px solid transparent;border-radius:12px;padding:6px;display:flex;gap:4px;cursor:pointer;min-height:calc(var(--th) + 16px)}
+.set.bad{border-color:#ffb3b3;background:#ff000033}
+.set.new{border:3px dashed #ffffffaa;color:#fff;align-items:center;justify-content:center;font-weight:700;padding:6px 16px;font-size:1.05rem}
+.set.target{border-color:#ffe08a}
+.empty{color:#ffffffcc;font-size:1.1rem;align-self:center;padding:20px}
+.rackbox{position:fixed;left:0;right:0;bottom:0;background:#e9dfcc;border-top:3px solid #d6c8ae;padding:8px 10px calc(8px + env(safe-area-inset-bottom));z-index:5}
+.rack{display:flex;flex-wrap:wrap;gap:5px;max-width:1100px;margin:0 auto;min-height:calc(var(--th) + 4px);cursor:pointer}
+.btns{display:flex;gap:8px;flex-wrap:wrap;max-width:1100px;margin:0 auto 8px}
+button{font:inherit;font-weight:700;border:0;border-radius:12px;padding:12px 16px;font-size:1.05rem;cursor:pointer;background:#fff;color:var(--ink);box-shadow:0 2px 0 #0002}
+button.go{background:var(--green);color:#fff}
+button.gold{background:var(--gold);color:#fff}
+button.warn{background:#b33;color:#fff}
+button:disabled{opacity:.45}
+.t{--w:var(--tw);width:var(--w);height:var(--th);background:linear-gradient(#fffef6,#f2ead4);border-radius:8px;box-shadow:0 2px 0 #b9ad92,0 3px 6px #0003;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;font-size:calc(var(--th)*.5);line-height:1;user-select:none;position:relative;font-family:Georgia,serif}
+.t i{display:block;width:calc(var(--th)*.16);height:calc(var(--th)*.16);border-radius:50%;background:currentColor;opacity:.25;margin-top:4px}
+.t.c0{color:var(--t0)}.t.c1{color:var(--t1)}.t.c2{color:var(--t2)}.t.c3{color:var(--t3)}
+.t.j{color:#c62828;font-size:calc(var(--th)*.55)}
+.t.sel{transform:translateY(-6px);box-shadow:0 0 0 4px #ffcc00,0 6px 10px #0004}
+.t.newt{background:linear-gradient(#fff6c8,#f5e3a0)}
+.t.last{outline:3px solid #ffe08a;outline-offset:1px}
+:root{--tw:46px;--th:62px}
+@media(min-width:700px){:root{--tw:54px;--th:72px}}
+.panel{background:var(--card);border-radius:18px;padding:20px;max-width:560px;margin:30px auto;text-align:center;box-shadow:0 4px 18px #0001}
+.panel h2{font-family:Georgia,serif;margin:0 0 10px}
+.panel button{display:block;width:100%;margin:10px 0;font-size:1.2rem;padding:16px}
+input{font:inherit;font-size:1.3rem;padding:12px;border-radius:12px;border:2px solid #ccc;width:100%;text-align:center;text-transform:uppercase}
+.help{font-size:.95rem;color:var(--muted);margin-top:10px;line-height:1.45}
+.win{font-size:2rem;font-family:Georgia,serif}
+.hidden{display:none!important}
+.x{position:fixed;top:10px;right:10px;z-index:9;background:#fff}
+</style></head><body>
+<button class="x hidden" id="closeX" onclick="closeMe()">✕ Close</button>
+<div class="wrap" id="app"></div>
+<div class="rackbox hidden" id="rackbox">
+  <div class="btns" id="btns"></div>
+  <div class="rack" id="rack"></div>
+</div>
+<script>
+/* Rummikub rules engine — shared by the game server and the game page.
+   Tiles: id 0..105. ids 104,105 are jokers. Others: c = color 0..3, n = 1..13 (two of each). */
+const JOKER_IDS = [104, 105];
+function tile(id) {
+  if (id >= 104) return { id, j: true, n: 0, c: -1 };
+  return { id, j: false, c: Math.floor((id % 52) / 13), n: (id % 13) + 1 };
+}
+function newPool() { const a = []; for (let i = 0; i < 106; i++) a.push(i); for (let i = a.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [a[i], a[k]] = [a[k], a[i]]; } return a; }
+
+/* Returns {ok, kind:'run'|'group', pts, why} for a set of tile ids */
+function checkSet(ids) {
+  const ts = ids.map(tile), J = ts.filter(t => t.j).length, R = ts.filter(t => !t.j), L = ts.length;
+  if (L < 3) return { ok: false, why: 'A set needs at least 3 tiles.' };
+  if (!R.length) return { ok: false, why: 'A set needs at least one number tile.' };
+  // group: same number, all different colors, max 4
+  if (R.every(t => t.n === R[0].n)) {
+    if (L > 4) return { ok: false, why: 'A group can have at most 4 tiles, one of each color.' };
+    if (new Set(R.map(t => t.c)).size !== R.length) return { ok: false, why: 'A group needs every tile in a different color.' };
+    return { ok: true, kind: 'group', pts: R[0].n * L };
+  }
+  // run: same color, consecutive, jokers fill gaps
+  if (R.every(t => t.c === R[0].c)) {
+    const ns = R.map(t => t.n).sort((a, b) => a - b);
+    for (let i = 1; i < ns.length; i++) if (ns[i] === ns[i - 1]) return { ok: false, why: 'A run can’t have the same number twice.' };
+    const span = ns[ns.length - 1] - ns[0] + 1, gaps = span - ns.length;
+    if (gaps > J) return { ok: false, why: 'A run needs numbers in a row, with no gaps.' };
+    if (L > 13) return { ok: false, why: 'A run can’t be longer than 13.' };
+    let start = ns[0], extra = J - gaps; let end = ns[ns.length - 1] + extra; if (end > 13) { start -= end - 13; end = 13; }
+    let pts = 0; for (let v = start; v <= end; v++) pts += v;
+    return { ok: true, kind: 'run', pts, start, end };
+  }
+  return { ok: false, why: 'Those don’t go together. Use the same number in different colors, or the same color in a row.' };
+}
+const tilePts = id => id >= 104 ? 30 : tile(id).n;
+const key = set => set.slice().sort((a, b) => a - b).join(',');
+
+/* Validate a proposed new table for the player whose rack is `rack`.
+   oldTable/newTable: arrays of arrays of ids. Returns {ok, why, played:[ids], opened:bool} */
+function checkTurn(oldTable, newTable, rack, opened, need = 30) {
+  const oldIds = oldTable.flat(), newIds = newTable.flat();
+  const seen = new Set();
+  for (const id of newIds) { if (seen.has(id)) return { ok: false, why: 'A tile is on the table twice.' }; seen.add(id); }
+  for (const id of oldIds) if (!seen.has(id)) return { ok: false, why: 'Every tile that was on the table has to stay on the table.' };
+  const rackSet = new Set(rack), oldSet = new Set(oldIds);
+  const played = newIds.filter(id => !oldSet.has(id));
+  for (const id of played) if (!rackSet.has(id)) return { ok: false, why: 'That tile isn’t yours.' };
+  if (!played.length) return { ok: false, why: 'You haven’t played any tiles. Draw a tile instead.' };
+  for (const s of newTable) { const r = checkSet(s); if (!r.ok) return { ok: false, why: r.why, bad: s }; }
+  if (!opened) {
+    const oldKeys = new Map(); oldTable.forEach(s => { const k = key(s); oldKeys.set(k, (oldKeys.get(k) || 0) + 1); });
+    let pts = 0;
+    for (const s of newTable) {
+      const k = key(s);
+      if (oldKeys.get(k)) { oldKeys.set(k, oldKeys.get(k) - 1); continue; }
+      if (s.some(id => oldSet.has(id))) return { ok: false, why: `Your first play has to use only your own tiles. You can’t change sets on the table until after that.` };
+      pts += checkSet(s).pts;
+    }
+    if ([...oldKeys.values()].some(v => v > 0)) return { ok: false, why: 'Your first play can’t change sets on the table.' };
+    if (pts < need) return { ok: false, why: `Your first play needs ${need} points. That’s ${pts}.`, pts };
+    return { ok: true, played, opened: true, pts };
+  }
+  return { ok: true, played, opened: true };
+}
+
+/* ---- simple computer player ---- */
+function bestSetFrom(pool) {
+  let best = null; const T = pool.map(tile), jok = T.filter(t => t.j).map(t => t.id);
+  const better = (s, pts) => !best || s.length > best.s.length || (s.length === best.s.length && pts > best.pts);
+  for (let c = 0; c < 4; c++) {
+    const col = T.filter(t => !t.j && t.c === c).sort((a, b) => a.n - b.n); const uniq = []; col.forEach(t => { if (!uniq.length || uniq[uniq.length - 1].n !== t.n) uniq.push(t); });
+    for (let i = 0; i < uniq.length; i++) {
+      let run = [uniq[i]], jUsed = 0, last = uniq[i].n;
+      for (let k = i + 1; k < uniq.length; k++) {
+        const gap = uniq[k].n - last - 1; if (gap > jok.length - jUsed) break; jUsed += gap; run.push(uniq[k]); last = uniq[k].n;
+        const ids = run.map(t => t.id).concat(jok.slice(0, jUsed));
+        if (ids.length >= 3) { const r = checkSet(ids); if (r.ok && better(ids, r.pts)) best = { s: ids, pts: r.pts }; }
+      }
+    }
+  }
+  for (let n = 13; n >= 1; n--) {
+    const g = []; const cs = new Set(); T.filter(t => !t.j && t.n === n).forEach(t => { if (!cs.has(t.c)) { cs.add(t.c); g.push(t.id); } });
+    if (g.length >= 3) { const r = checkSet(g); if (better(g, r.pts)) best = { s: g, pts: r.pts }; }
+  }
+  return best;
+}
+function findSets(rack) { let pool = rack.slice(); const out = []; let b; while ((b = bestSetFrom(pool))) { out.push(b.s); pool = pool.filter(id => !b.s.includes(id)); } return out; }
+/* returns new table (or null to draw) */
+function botMove(table, rack, opened, level = 1) {
+  let sets = findSets(rack.filter(id => id < 104)), T = table.map(s => s.slice());
+  if (!opened) {
+    const pts = sets.reduce((a, s) => a + checkSet(s).pts, 0);
+    if (pts < 30) { // try adding jokers to make it
+      sets = findSets(rack); const p2 = sets.reduce((a, s) => a + checkSet(s).pts, 0); if (p2 < 30) return null;
+    }
+    return T.concat(sets);
+  }
+  if (level === 0) sets = sets.slice(0, 1);
+  T = T.concat(sets);
+  let left = rack.filter(id => !sets.flat().includes(id) && id < 104), moved = true;
+  while (moved) { moved = false; for (const id of left.slice()) { for (let i = 0; i < T.length; i++) { const tryS = T[i].concat([id]); if (checkSet(tryS).ok) { T[i] = tryS; left = left.filter(x => x !== id); moved = true; break; } } } }
+  return T.flat().length > table.flat().length ? T : null;
+}
+const handPts = rack => rack.reduce((a, id) => a + tilePts(id), 0);
+
+const P=new URLSearchParams(location.search);
+const CODE=(P.get('g')||'').toUpperCase(), IN_APP=P.get('app')==='1', MT=P.get('mt')||'';
+const NAME=P.get('n')||'';
+const COLN=['black','red','blue','orange'];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let V=null, tok=localStorage.getItem('rk_tok_'+CODE)||'', work=null, sel=new Set(), sortMode=localStorage.getItem('rk_sort')||'color', rackOrder=[], busy=false, lastTurnSpoken=-1, badSet=null;
+if(IN_APP){$('closeX').classList.remove('hidden')}
+function closeMe(){if(IN_APP&&parent.rkClose)parent.rkClose();else history.back()}
+function speak(t){try{if(IN_APP&&parent.say)parent.say(t)}catch(e){}}
+async function api(act,body){const r=await fetch(`/rkapi/g/${CODE}/${act}${body?'':'?tok='+encodeURIComponent(tok)+(V&&!work?'&v='+V.ver:'')}`,body?{method:'POST',body:JSON.stringify({tok,...body})}:{cache:'no-store'});const j=await r.json();j._st=r.status;return j}
+function tileEl(id,opts={}){const t=tile(id);const d=document.createElement('div');d.className='t '+(t.j?'j':'c'+t.c)+(sel.has(id)?' sel':'')+(opts.newt?' newt':'')+(opts.last?' last':'');
+  d.innerHTML=t.j?'☺':t.n+'<i></i>';d.dataset.id=id;return d}
+/* ---------- join / no code ---------- */
+function showCodeEntry(){$('app').innerHTML=`<div class="panel"><h2>🀄 Rummikub</h2><p>Type the game code you were sent.</p><input id="code" maxlength="6" placeholder="ABC123" autocapitalize="characters"><button class="go" onclick="location.search='?g='+document.getElementById('code').value.trim().toUpperCase()">Join game</button></div>`}
+async function showJoin(){const v=await api('state');if(v._st===404){$('app').innerHTML=`<div class="panel"><h2>Hmm…</h2><p>We couldn’t find game <b>${esc(CODE)}</b>. Check the code and try again.</p><button onclick="location.search=''">Try another code</button></div>`;return}
+  V=v;const seats=v.seats.map((s,k)=>({...s,k})).filter(s=>s.kind==='human'&&!s.mama);
+  if(IN_APP){const k=v.seats.findIndex(s=>s.mama);return claim(k,true)}
+  const pre=seats.find(s=>NAME&&s.name.toLowerCase()===NAME.toLowerCase());if(pre&&!pre.joined)return claim(pre.k);
+  $('app').innerHTML=`<div class="panel"><h2>🀄 Rummikub with ${esc((v.seats.find(s=>s.mama)||v.seats[0]).name)}</h2><p>Which one are you?</p>${seats.map(s=>`<button class="go" onclick="claim(${s.k})">${esc(s.name)}${s.joined?' <small>(joined)</small>':''}</button>`).join('')}<p class="help">Players: ${v.seats.map(s=>esc(s.name)).join(', ')}</p></div>`}
+async function claim(k,force){const s=V.seats[k];const r=await fetch(`/rkapi/g/${CODE}/claim`,{method:'POST',body:JSON.stringify({seat:k,force:!!force,mamaTok:IN_APP?MT:undefined})}).then(r=>r.json());
+  if(!r.ok&&r.taken){if(confirm(`${s.name} already joined on another phone or tablet. Play as ${s.name} on this one instead?`))return claim(k,true);return}
+  if(!r.ok){alert(r.why||'Could not join.');return}tok=r.tok;localStorage.setItem('rk_tok_'+CODE,tok);V=null;start()}
+/* ---------- game ---------- */
+async function refresh(force){if(busy)return;const v=await api('state');if(v.same&&!force)return;if(v._st===403||v.me<0){tok='';localStorage.removeItem('rk_tok_'+CODE);return showJoin()}
+  if(v.same)return;const was=V;V=v;
+  if(work&&(V.turn!==V.me||V.status!=='play'))work=null;
+  syncRack();render();
+  if(V.status==='play'&&V.turn===V.me&&lastTurnSpoken!==V.ver&&(!was||was.turn!==V.turn)){lastTurnSpoken=V.ver;const lm=V.log.slice(-1)[0];speak(`Your turn, ${V.seats[V.me].name}!`);try{navigator.vibrate&&navigator.vibrate(200)}catch(e){}}
+  if(V.status==='over'&&was&&was.status==='play'&&V.winner===V.me)speak(`You won, ${V.seats[V.me].name}! Wonderful game!`)}
+function syncRack(){const r=myRack();const have=new Set(r);rackOrder=rackOrder.filter(id=>have.has(id));r.forEach(id=>{if(!rackOrder.includes(id))rackOrder.push(id)});if(sortMode)doSort(sortMode,true)}
+function myRack(){if(!V||V.me<0)return[];if(!work)return V.rack.slice();const used=new Set(work.flat());return V.rack.filter(id=>!used.has(id))}
+function doSort(m,quiet){sortMode=m;localStorage.setItem('rk_sort',m);const T=id=>tile(id);rackOrder.sort((a,b)=>{const A=T(a),B=T(b);if(A.j!==B.j)return A.j?1:-1;return m==='color'?(A.c-B.c||A.n-B.n):(A.n-B.n||A.c-B.c)});if(!quiet)render()}
+function myTurn(){return V&&V.status==='play'&&V.turn===V.me}
+function startWork(){if(!work)work=V.table.map(s=>s.slice())}
+function render(){if(!V)return;const me=V.seats[V.me];
+  const turnS=V.seats[V.turn];const lastIds=new Set(V.lastMove&&V.lastMove.played||[]);
+  const tbl=work||V.table;const played=new Set(work?work.flat().filter(id=>!V.table.flat().includes(id)):[]);
+  let st='',cls='';
+  if(V.status==='over'){st=V.winner==null?'Game ended.':V.winner===V.me?'🎉 You won! Wonderful game!':`🏆 ${esc(V.seats[V.winner].name)} won this game.`;}
+  else if(myTurn()){cls='mine';st=!me.opened&&!work?'Your turn! Your first play needs 30 points from your own tiles, or draw a tile.':sel.size?'Now tap the set where they go, or “＋ New set”.':'Your turn! Tap tiles, then tap where they go.'}
+  else st=`Waiting for ${esc(turnS.name)}…`;
+  if(errMsg){st=esc(errMsg);cls='err'}
+  $('app').innerHTML=`<h1>🀄 Rummikub <small style="font-size:.9rem;color:var(--muted);font-family:sans-serif">Game ${esc(V.code)} · ${V.pool} tiles left to draw</small></h1>
+   <div class="players">${V.seats.map((s,k)=>`<div class="pl${k===V.turn&&V.status==='play'?' turn':''}">${k===V.turn&&V.status==='play'?'👉 ':''}${esc(s.name)}${s.me?' (you)':''} <small>· ${s.count} tiles${s.kind==='bot'?' · computer':!s.joined?' · not joined yet':''}</small></div>`).join('')}</div>
+   <div class="status ${cls}">${st}</div>
+   <div class="log">${V.log.slice(-2).map(l=>esc(l.txt)).join(' &nbsp;·&nbsp; ')}</div>
+   <div class="board" id="board"></div>
+   ${V.status==='over'?`<div class="panel"><div class="win">${V.winner===V.me?'🎉 You won!':V.winner!=null?'🏆 '+esc(V.seats[V.winner].name)+' won':'Game over'}</div><button class="go" onclick="again()">Play again, same players</button><button onclick="closeMe()">Done</button></div>`:''}
+   <p class="help">Runs: same color, numbers in a row (4-5-6). Groups: same number, all different colors. ☺ is a joker and can stand for any tile. Your first play must add up to 30 points using only your own tiles. After that, you can move tiles around on the table, as long as every set is good when you tap Done.</p>`;
+  const B=$('board');if(!tbl.length&&!myTurn())B.innerHTML='<div class="empty">No sets on the table yet</div>';
+  tbl.forEach((s,i)=>{const d=document.createElement('div');const ok=checkSet(s).ok;d.className='set'+(work&&!ok?' bad':'')+(sel.size&&myTurn()?' target':'');
+    arrange(s).forEach(id=>d.append(tileEl(id,{newt:played.has(id),last:!work&&lastIds.has(id)})));
+    d.onclick=e=>{const tid=e.target.closest('.t');onSetTap(i,tid?+tid.dataset.id:null)};B.append(d)});
+  if(myTurn()){const n=document.createElement('div');n.className='set new';n.textContent='＋ New set';n.onclick=()=>onNewSet();B.append(n)}
+  // rack + buttons
+  $('rackbox').classList.toggle('hidden',V.me<0||V.status==='over');
+  const R=$('rack');R.innerHTML='';const mr=new Set(myRack());rackOrder.filter(id=>mr.has(id)).forEach(id=>{const el=tileEl(id);el.onclick=e=>{e.stopPropagation();onRackTile(id)};R.append(el)});
+  R.onclick=()=>onRackArea();
+  const Bt=$('btns');Bt.innerHTML='';const add=(t,c,f,dis)=>{const b=document.createElement('button');b.className=c;b.innerHTML=t;b.onclick=f;b.disabled=!!dis;Bt.append(b)};
+  if(myTurn()){const changed=!!work&&played.size>0;
+    add(changed?'✔ Done':'✔ Done','go',done,!changed);
+    add(changed?'↶ Undo all':'Draw a tile','',changed?undoAll:drawTile);
+    if(changed)add('Draw instead','',drawTile);
+    add('💡 Hint','gold',hint);}
+  else if(V.status==='play'&&turnS.kind!=='bot'){add(`👋 Remind ${esc(turnS.name)}`,'',nudge)}
+  add(sortMode==='color'?'Sort: 7-7-7':'Sort: colors','',()=>doSort(sortMode==='color'?'num':'color'));
+  requestAnimationFrame(()=>{const rb=$('rackbox');document.querySelector('.wrap').style.paddingBottom=(rb.classList.contains('hidden')?20:rb.offsetHeight+20)+'px'})
+}
+function arrange(s){const ok=checkSet(s);const jk=s.filter(id=>id>=104),R=s.filter(id=>id<104).sort((a,b)=>{const A=tile(a),B=tile(b);return ok.kind==='group'||!ok.ok?(A.n-B.n||A.c-B.c):A.n-B.n});
+  if(!ok.ok||ok.kind!=='run')return R.concat(jk);
+  const out=[];let j=jk.slice(),v=ok.start;const byN=new Map(R.map(id=>[tile(id).n,id]));
+  for(v=ok.start;v<=ok.end;v++){if(byN.has(v))out.push(byN.get(v));else out.push(j.shift())}return out.concat(j)}
+let errMsg='';
+function clearErr(){errMsg=''}
+function onRackTile(id){if(!myTurn())return;clearErr();sel.has(id)?sel.delete(id):sel.add(id);render()}
+function canTouchTable(id){if(!V.table.flat().includes(id))return true;return V.seats[V.me].opened}
+function moveSelTo(i){startWork();const ids=[...sel];
+  for(const id of ids)if(!canTouchTable(id)){errMsg='You can move tiles that are already on the table only after your first play.';sel.clear();render();return}
+  work=work.map(s=>s.filter(id=>!sel.has(id)));if(i==null)work.push(ids);else{const tgt=work[i];ids.forEach(id=>tgt.push(id))}
+  work=work.filter(s=>s.length);sel.clear();render()}
+function onSetTap(i,tid){if(!myTurn())return;clearErr();const tbl=work||V.table;
+  if(sel.size){ // move selected into this set (unless tapping a selected tile)
+    if(tid!=null&&sel.has(tid)){sel.delete(tid);render();return}
+    const target=tbl[i];if(target.some(id=>sel.has(id))&&tid!=null){sel.has(tid)?sel.delete(tid):sel.add(tid);render();return}
+    const before=(work||V.table).map(s=>s.slice());moveSelTo(i);return}
+  if(tid!=null){if(!canTouchTable(tid)){errMsg='Make your first play (30 points from your own tiles) before moving tiles on the table.';render();return}sel.add(tid);render()}}
+function onNewSet(){if(!myTurn()||!sel.size){errMsg='Tap some tiles first, then tap “＋ New set”.';render();return}clearErr();moveSelTo(null)}
+function onRackArea(){if(!myTurn()||!sel.size||!work)return;const mine=new Set(V.rack);const back=[...sel].filter(id=>mine.has(id));if(!back.length){errMsg='Tiles from the table have to stay on the table.';render();return}
+  work=work.map(s=>s.filter(id=>!back.includes(id))).filter(s=>s.length);back.forEach(id=>sel.delete(id));if(!work.flat().some(id=>!V.table.flat().includes(id))&&sameTable(work,V.table))work=null;render()}
+function sameTable(a,b){const k=t=>t.map(s=>s.slice().sort((x,y)=>x-y).join(',')).sort().join('|');return k(a)===k(b)}
+function undoAll(){work=null;sel.clear();clearErr();render()}
+async function done(){if(!work)return;busy=true;const r=await api('play',{table:work});busy=false;
+  if(!r.ok){errMsg=r.why||'That doesn’t work yet.';speak(errMsg);render();return}
+  work=null;sel.clear();clearErr();V=r.view;syncRack();render();speak(['Nicely done!','Good play!','Wonderful!'][Math.floor(Math.random()*3)])}
+async function drawTile(){work=null;sel.clear();clearErr();busy=true;const r=await api('draw',{});busy=false;
+  if(!r.ok){errMsg=r.why||'Try again.';render();return}V=r.view;syncRack();render();
+  if(r.drew!=null){const t=tile(r.drew);errMsg='';const m=`You drew ${t.j?'a joker!':'a '+COLN[t.c]+' '+t.n+'.'}`;document.querySelector('.status').textContent=m;speak(m)}}
+async function nudge(){await api('nudge',{});const b=[...document.querySelectorAll('#btns button')].find(x=>x.textContent.includes('Remind'));if(b){b.textContent='✔ Reminded';b.disabled=true}}
+function hint(){clearErr();const me=V.seats[V.me];const rack=myRack();const sets=findSets(rack);
+  if(!me.opened){const pts=sets.reduce((a,s)=>a+checkSet(s).pts,0);if(!sets.length||pts<30){errMsg=sets.length?`Your sets only add up to ${pts} points. You need 30 to start, so draw a tile this time.`:'No sets in your tiles yet. Draw a tile this time.';speak(errMsg);render();return}}
+  if(sets.length){sel=new Set(sets[0]);errMsg='';render();document.querySelector('.status').textContent='Try these tiles together. Now tap “＋ New set”.';speak('Try these tiles together. Then tap new set.');return}
+  const tbl=work||V.table;for(const id of rack)for(let i=0;i<tbl.length;i++)if(checkSet(tbl[i].concat([id])).ok){sel=new Set([id]);render();document.querySelector('.status').textContent='This tile fits on a set on the table. Tap that set.';speak('This tile fits on a set on the table. Tap that set.');return}
+  errMsg='No easy play this turn. Draw a tile.';speak(errMsg);render()}
+async function again(){const seats=V.seats.map(s=>({name:s.name,kind:s.kind,mama:s.mama}));const me=V.me;
+  const r=await fetch('/rkapi/new',{method:'POST',body:JSON.stringify({hh:P.get('h')||'main',seats,claim:me,mamaTok:IN_APP?MT:undefined})}).then(r=>r.json());
+  if(!r.ok){alert(r.why||'Could not start');return}localStorage.setItem('rk_tok_'+r.code,r.tok);const q=new URLSearchParams(location.search);q.set('g',r.code);location.search=q.toString()}
+function start(){if(!CODE)return showCodeEntry();if(!tok)return showJoin();refresh(true);clearInterval(window._poll);window._poll=setInterval(()=>{if(!document.hidden)refresh()},3000)}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&tok)refresh(true)});
+start();
+</script></body></html>
