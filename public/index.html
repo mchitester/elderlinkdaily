@@ -468,12 +468,13 @@ const BAKED_RATINGS={};
 const rateOf=g=>{const r=(S.ratings||{})[g.t];return r||BAKED_RATINGS[g.t]||3};
 const RW={5:10,4:6,3:3,2:1,1:.3};
 let featured=null,sessionStarted=false;
-function pickFeatured(){const top=Math.max(...GAMESon().map(rateOf));const best=GAMESon().filter(g=>rateOf(g)===top);const recent=store.get('recentGames',[]);
+function everPlayed(){const e=store.get('everPlayed',null);if(e)return e;const r=GAMES.map(g=>g.t).filter(t=>!['Whodunit','Bunco'].includes(t));store.set('everPlayed',r);return r}
+function pickFeatured(){const nw=GAMESon().filter(g=>!everPlayed().includes(g.t));if(nw.length)return nw[0];const top=Math.max(...GAMESon().map(rateOf));const best=GAMESon().filter(g=>rateOf(g)===top);const recent=store.get('recentGames',[]);
   const fresh=best.filter(g=>!recent.slice(-1).includes(g.t));return pick(fresh.length?fresh:best)}
 function pickWeighted(){const recent=store.get('recentGames',[]).slice(-2);let pool=GAMESon().filter(g=>!recent.includes(g.t));if(!pool.length)pool=GAMESon();
-  const tot=pool.reduce((a,g)=>a+RW[rateOf(g)],0);let x=Math.random()*tot;for(const g of pool){x-=RW[rateOf(g)];if(x<=0)return g}return pool[pool.length-1]}
+  const ev=everPlayed(),wt=g=>ev.includes(g.t)?RW[rateOf(g)]:12;const tot=pool.reduce((a,g)=>a+wt(g),0);let x=Math.random()*tot;for(const g of pool){x-=wt(g);if(x<=0)return g}return pool[pool.length-1]}
 function nextGame(){const g=!sessionStarted?(featured||pickFeatured()):pickWeighted();sessionStarted=true;featured=null;
-  const r=store.get('recentGames',[]);r.push(g.t);store.set('recentGames',r.slice(-6));document.querySelectorAll('.ov').forEach(o=>o.remove());beep('tap');g.fn()}
+  const r=store.get('recentGames',[]);r.push(g.t);store.set('recentGames',r.slice(-6));const ev=everPlayed();if(!ev.includes(g.t)){ev.push(g.t);store.set('everPlayed',ev)}document.querySelectorAll('.ov').forEach(o=>o.remove());beep('tap');g.fn()}
 function rateGames(){const body=frame('Rate her games');const msg=h('div',{class:'msg'});const list=h('div');
   body.append(h('div',{class:'msg small'},`Give each game 1 to 5 stars. Her 5-star games start each session and come up most often. 1-star games rarely appear.`),list,msg,
     h('div',{class:'row',style:'margin:16px 0'},h('button',{class:'btn',onclick:()=>{const txt='Game ratings: '+GAMES.map(g=>`${g.t} ${rateOf(g)}`).join(', ');msg.innerHTML='';msg.append(h('div',{class:'fact',style:'-webkit-user-select:text;user-select:text'},txt),h('div',{class:'msg small'},'Paste this to Claude to put these ratings on her iPad too.'));try{navigator.clipboard.writeText(txt)}catch(e){}}},'📋 Copy ratings to send to Claude'),h('button',{class:'btn alt',onclick:settings},'Back to Settings')));
@@ -615,7 +616,7 @@ const GAMES=[
  {t:'Whodunit',d:'Listen to the clues and solve the case',ic:'🕵️',fn:()=>whodunit()},
  {t:'Bunco',d:'Roll the dice with a partner. Shout Bunco!',ic:'🎲',fn:()=>bunco()},
 ];
-const APP_VERSION='10.7',APP_DATE='November 27, 2026';
+const APP_VERSION='10.8',APP_DATE='November 27, 2026';
 let homeTab='today';
 function home(tab){if(typeof tab==='string')homeTab=tab;stopTimers();inGame=false;document.querySelectorAll('.ov').forEach(o=>o.remove());if(!S.name.trim())return welcome();app.innerHTML='';
   const hr=new Date().getHours();const g=hr<12?'Good morning':hr<17?'Good afternoon':'Good evening';
@@ -631,7 +632,8 @@ function home(tab){if(typeof tab==='string')homeTab=tab;stopTimers();inGame=fals
     pane=h('div',{class:'pane'},h('div',{class:'ptitle'},`🎲 Let’s have fun, ${N()}!`),
       h('div',{class:'stars'},wins?`⭐ You've won ${wins} game${wins>1?'s':''} today!`:'Ready for a game?'),
       gameOn('Rummikub')?rkFeature():null,
-      S.autoplay?h('div',{class:'playbox'},h('div',{class:'msg',style:'margin:4px'},`First up: ${featured.ic} ${featured.t}`),h('button',{class:'btn good playbtn',onclick:nextGame},"▶ Let's play!"))
+      S.autoplay?h('div',{class:'playbox'},h('div',{class:'msg',style:'margin:4px'},`First up: ${featured.ic} ${featured.t}`),h('button',{class:'btn good playbtn',onclick:nextGame},"▶ Let's play!"),
+          h('button',{class:'btn alt',style:'margin-top:10px;min-height:60px;font-size:1.2rem',onclick:e=>{beep('tap');const g=h('div',{class:'games',style:'margin-top:12px;max-height:44vh;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:4px;border-radius:14px;box-shadow:inset 0 -12px 12px -12px #0003'},GAMESon().map(x=>h('button',{class:'gtile',onclick:()=>{beep('tap');const r=store.get('recentGames',[]);r.push(x.t);store.set('recentGames',r.slice(-6));const ev=everPlayed();if(!ev.includes(x.t)){ev.push(x.t);store.set('everPlayed',ev)}x.fn()}},h('div',{class:'ic'},x.ic),h('div',{},h('b',{},x.t),h('span',{},x.d)))));e.target.replaceWith(g)}},'🧩 Or pick a game'))
         :h('div',{class:'games'},GAMESon().map(x=>h('button',{class:'gtile',onclick:()=>{beep('tap');x.fn()}},h('div',{class:'ic'},x.ic),h('div',{},h('b',{},x.t),h('span',{},x.d))))),
       h('div',{class:'row homebtns'},h('button',{class:'btn',onclick:movieNight},'🎟️ Movie Night')))}
   else{pane=h('div',{class:'hello'},h('button',{class:'gear',onclick:()=>adminGate(settings),'aria-label':'Settings'},'⚙︎'),h('button',{class:'byebtn',onclick:closeApp},'👋 Close'),h('div',{class:'brand'},'Elder Link Daily'),h('div',{class:'hi'},`${g}, ${N()}!`),todayBanner(),facLine(),
