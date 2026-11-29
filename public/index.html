@@ -442,7 +442,7 @@ const $=s=>document.querySelector(s);
 function appIn(e,...k){e.append(...k.flat().filter(x=>x!=null&&x!==false))}
 function h(tag,props,...kids){const e=document.createElement(tag);props=props||{};for(const k in props){const v=props[k];if(k==='class')e.className=v;else if(k==='style')e.style.cssText=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(v!==false&&v!=null)e.setAttribute(k,v===true?'':v)}for(const c of kids.flat(3)){if(c==null||c===false)continue;e.append(c.nodeType?c:document.createTextNode(c))}return e}
 const store={get(k,d){try{const v=localStorage.getItem('gr_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('gr_'+k,JSON.stringify(v))}catch(e){}}};
-let S=Object.assign({name:'Mama C',others:['Sam','Ruby','Joe'],size:'L',help:true,sound:true,breaks:true,breakMin:4,speak:true,water:true,reportOn:false,autoplay:true,mealsOn:true,showerOn:true,o2On:true,o2Min:95,callsOn:true,callsPerDay:1,inspOn:true,inspMix:'both',storyOn:true,mystOn:true,facility:'',facName:'',facRemind:'hi',lauVoice:true,lauSpeed:1.12,lauPtsMin:12,tapMin:8,singOn:true,born:1934,movieOn:true,movieDay:5,movieTime:'19:00',callers:['Marty','Bill','Bob','David','Ricky','','','','','']},store.get('settings',{}));
+let S=Object.assign({name:'',others:['Sam','Ruby','Joe'],size:'L',help:true,sound:true,breaks:true,breakMin:4,speak:true,water:true,reportOn:false,autoplay:true,mealsOn:true,showerOn:true,o2On:true,o2Min:95,callsOn:true,callsPerDay:1,inspOn:true,inspMix:'both',storyOn:true,mystOn:true,facility:'',facName:'',facRemind:'hi',lauVoice:true,lauSpeed:1.12,lauPtsMin:12,tapMin:8,singOn:true,born:1934,movieOn:true,movieDay:5,movieTime:'19:00',callers:['Marty','Bill','Bob','David','Ricky','','','','','']},store.get('settings',{}));
 function applySize(){document.documentElement.style.setProperty('--fs',S.size==='XL'?'26px':'22px')}
 function saveS(){store.set('settings',S);applySize()}
 applySize();
@@ -619,7 +619,7 @@ const GAMES=[
  {t:'Whodunit',d:'Listen to the clues and solve the case',ic:'🕵️',fn:()=>whodunit()},
  {t:'Bunco',d:'Roll the dice with a partner. Shout Bunco!',ic:'🎲',fn:()=>bunco()},
 ];
-const APP_VERSION='11.1',APP_DATE='November 27, 2026';
+const APP_VERSION='11.2',APP_DATE='November 27, 2026';
 let homeTab='today';
 function home(tab){if(typeof tab==='string')homeTab=tab;stopTimers();inGame=false;document.querySelectorAll('.ov').forEach(o=>o.remove());if(!S.name.trim())return welcome();app.innerHTML='';
   const hr=new Date().getHours();const g=hr<12?'Good morning':hr<17?'Good afternoon':'Good evening';
@@ -658,7 +658,7 @@ function welcome(){app.innerHTML='';const inp=h('input',{type:'text',placeholder
     h('div',{class:'card-box'},h('div',{class:'field'},h('label',{},'Who is playing today?'),inp),
       h('div',{class:'row'},h('button',{class:'btn good',onclick:()=>{if(!inp.value.trim()){inp.focus();return}S.name=inp.value.trim();saveS();home()}},"Let's play!")))))}
 function settings(){const body=frame('Settings');const f=(label,val,ph)=>{const i=h('input',{type:'text',value:val,placeholder:ph||''});return[h('div',{class:'field'},h('label',{},label),i),i]};
-  const [fn,iN]=f('Player name',S.name);const [f1,i1]=f('Other player 1 (used in Crazy Eights too)',S.others[0]);const [f2,i2]=f('Other player 2',S.others[1]);const [f3,i3]=f('Other player 3',S.others[2]);const [fBorn,iBorn]=f('Year born (picks trivia, stories and movies from her era)',String(S.born||1934),'e.g. 1934');const [fZip,iZip]=f('Her ZIP code now (for local news)',S.zip||'','e.g. 44223');iZip.inputMode='numeric';iZip.addEventListener('change',()=>{S.zip=iZip.value.replace(/\D/g,'').slice(0,5);saveS();localData=null;localLoad()});const [fZipO,iZipO]=f('ZIP code where she used to live (for old stories; optional)',S.zipOld||'','e.g. 44109');iZipO.inputMode='numeric';iZipO.addEventListener('change',()=>{S.zipOld=iZipO.value.replace(/\D/g,'').slice(0,5);saveS();localOld=null;localLoad()});const [fNar,iNar]=f('Narrator announced at start (leave empty to skip)',S.narrator==null?'Laurie':S.narrator,'e.g. Laurie');
+  const [fn,iN]=f('Name the narrator calls them (first name or nickname)',S.name);fn.append(h('button',{class:'btn alt',type:'button',style:'margin-top:6px;min-height:44px;font-size:1rem',onclick:e=>{e.preventDefault();const n=iN.value.trim();if(n)voiceSay(`Good morning, ${n}!`,{force:true})}},'🔊 Hear it'));const [f1,i1]=f('Other player 1 (used in Crazy Eights too)',S.others[0]);const [f2,i2]=f('Other player 2',S.others[1]);const [f3,i3]=f('Other player 3',S.others[2]);const [fBorn,iBorn]=f('Year born (picks trivia, stories and movies from her era)',String(S.born||1934),'e.g. 1934');const [fZip,iZip]=f('Her ZIP code now (for local news)',S.zip||'','e.g. 44223');iZip.inputMode='numeric';iZip.addEventListener('change',()=>{S.zip=iZip.value.replace(/\D/g,'').slice(0,5);saveS();localData=null;localLoad()});const [fZipO,iZipO]=f('ZIP code where she used to live (for old stories; optional)',S.zipOld||'','e.g. 44109');iZipO.inputMode='numeric';iZipO.addEventListener('change',()=>{S.zipOld=iZipO.value.replace(/\D/g,'').slice(0,5);saveS();localOld=null;localLoad()});const [fNar,iNar]=f('Narrator announced at start (leave empty to skip)',S.narrator==null?'Laurie':S.narrator,'e.g. Laurie');
   const seg=(label,key,opts)=>{const box=h('div',{class:'seg'});const draw=()=>{box.innerHTML='';opts.forEach(([v,t])=>box.append(h('button',{class:'lv'+(S[key]===v?' on':''),onclick:()=>{S[key]=v;saveS();draw()}},t)))};draw();return h('div',{class:'field'},h('label',{},label),box)};
   const [fPin,iPin]=f('Helper PIN (locks Settings so only the family helper can change things; leave empty for no lock)',S.adminPin||'','e.g. 2468');iPin.inputMode='numeric';
   iPin.addEventListener('change',()=>{S.adminPin=iPin.value.replace(/\D/g,'').slice(0,8);saveS()});
@@ -2831,9 +2831,9 @@ function storyFits(st){return eraFits(STORY_ERA[st.t])}
 function onboard(){const L=h('div',{class:'splash onb'});document.body.append(L);let name=S.name&&!store.get('settings',null)?'':S.name||'';let year=+S.born||1945;
   const card=h('div',{class:'onb-card'});L.append(card);
   function step1(){card.innerHTML='';card.append(h('div',{class:'sp-name'},'Welcome to Elder Link Daily'),h('div',{class:'sp-rule'}),h('div',{class:'sp-tag'},'Games, stories, music and memories, made just for you.'),h('button',{class:'sp-go',style:'margin-top:40px',onclick:step2},'Let’s get started  ›'))}
-  function step2(){card.innerHTML='';const inp=h('input',{class:'onb-in',type:'text',value:name,placeholder:'Your first name',autocomplete:'given-name'});
+  function step2(){card.innerHTML='';const inp=h('input',{class:'onb-in',type:'text',value:name,placeholder:'Name or nickname',autocomplete:'off'});const narr=(S.narrator==null?'Laurie':S.narrator)||'the app';
     const go=()=>{name=inp.value.trim();if(!name){inp.focus();return}step3()};inp.addEventListener('keydown',e=>{if(e.key==='Enter')go()});
-    card.append(h('div',{class:'onb-q'},'What’s your first name?'),inp,h('div',{},h('button',{class:'sp-go',style:'margin-top:30px',onclick:go},'Next  ›')));setTimeout(()=>inp.focus(),300)}
+    card.append(h('div',{class:'onb-q'},`What should ${narr} call them?`),h('div',{class:'sp-tag',style:'font-size:1.1rem;margin:-4px 0 12px'},'Their first name, or a family nickname like Mom, Grandma Jo or Mama C.'),inp,h('div',{},h('button',{class:'sp-go',style:'margin-top:20px;background:#fff;color:#1d2b4a;border:2px solid #d9bd78',onclick:()=>{const n=inp.value.trim();if(n)voiceSay(`Good morning, ${n}!`)}},'🔊 Hear it'),' ',h('button',{class:'sp-go',style:'margin-top:20px',onclick:go},'Next  ›')));setTimeout(()=>inp.focus(),300)}
   function step3(){card.innerHTML='';const yv=h('div',{class:'onb-year'},String(year));const set=v=>{year=Math.max(1915,Math.min(1975,v));yv.textContent=year;age.textContent=`That makes you about ${new Date().getFullYear()-year} years young!`};
     const age=h('div',{class:'sp-tag',style:'font-size:1.2rem;margin-top:6px'});
     card.append(h('div',{class:'onb-q'},`Nice to meet you, ${name}! What year were you born?`),
@@ -2846,13 +2846,14 @@ function onboard(){const L=h('div',{class:'splash onb'});document.body.append(L)
       h('button',{class:'sp-go',style:'margin-top:36px',onclick:()=>{L.classList.add('out');setTimeout(()=>{L.remove();home();splash()},600)}},'Let’s begin  ›'))}
   step1()}
 
+const FIRST_RUN=!store.get('settings',null)&&!store.get('setupDone',false);
 if(store.get('reportAuto','')!=='1'){store.set('reportAuto','1');const isPad=/iPad/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);if(isPad&&LV_SITE&&!S.reportOn){S.reportOn=true;saveS();statDirty=true}}
-if(isDoris()&&!S.zip){S.zip='44223';saveS()}
-if(isDoris()&&store.get('zipOldSet','')!=='1'){store.set('zipOldSet','1');if(!S.zipOld){S.zipOld='44109';saveS()}}
+if(!FIRST_RUN&&isDoris()&&!S.zip){S.zip='44223';saveS()}
+if(!FIRST_RUN&&isDoris()&&store.get('zipOldSet','')!=='1'){store.set('zipOldSet','1');if(!S.zipOld){S.zipOld='44109';saveS()}}
 setTimeout(()=>localLoad(),4000);
-if(store.get('facGardens','')!=='1'){store.set('facGardens','1');if(isDoris()&&!S.facility){S.facility='the-gardens-of-cuyahoga-falls';S.facName='The Gardens of Cuyahoga Falls';saveS()}}
+if(store.get('facGardens','')!=='1'){store.set('facGardens','1');if(!FIRST_RUN&&isDoris()&&!S.facility){S.facility='the-gardens-of-cuyahoga-falls';S.facName='The Gardens of Cuyahoga Falls';saveS()}}
 if(store.get('nameMamaC','')!=='1'){store.set('nameMamaC','1');if(/^doris$/i.test((S.name||'').trim())){S.name='Mama C';saveS()}}
-if(!store.get('settings',null)&&!store.get('setupDone',false)){onboard()}else{home();splash()}
+if(FIRST_RUN){onboard()}else{home();splash()}
 </script>
 </body>
 </html>
