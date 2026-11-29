@@ -53,7 +53,11 @@ async function startRec(){try{if(!stream)stream=await navigator.mediaDevices.get
 $('recBtn').onclick=()=>{if(rec&&rec.state==='recording'){rec.stop()}else startRec()};
 $('playBtn').onclick=()=>{if(!blob)return;audio.src=URL.createObjectURL(blob);audio.play()};
 $('redoBtn').onclick=()=>{reset();startRec()};
-$('sendBtn').onclick=async()=>{if(!blob)return;$('sendBtn').disabled=true;$('msg').textContent='Sending…';
+async function loudness(b){try{const ac=new (window.AudioContext||window.webkitAudioContext)();const ab=await ac.decodeAudioData(await b.arrayBuffer());const d=ab.getChannelData(0);let pk=0;for(let j=0;j<d.length;j+=4){const v=Math.abs(d[j]);if(v>pk)pk=v}ac.close&&ac.close();return pk}catch(e){return 1}}
+$('sendBtn').onclick=async()=>{if(!blob)return;$('sendBtn').disabled=true;
+  const pk=await loudness(blob);if(pk<0.03){$('sendBtn').disabled=false;$('msg').innerHTML='🔇 <b>That one came out silent.</b> Check that the microphone is allowed, hold the phone closer, and tap <b>Repeat</b>.';return}
+  if(pk<0.12&&!confirm('That recording is very quiet. Send it anyway? (Tap Cancel, then Repeat, to try again a little closer to the phone.)')){$('sendBtn').disabled=false;return}
+  $('msg').textContent='Sending…';
   try{const r=await fetch('/rec?'+AUTH+'&t='+encodeURIComponent(L[i].t),{method:'POST',headers:{'Content-Type':blob.type},body:blob});
     if(!r.ok)throw new Error(await r.text());done.add(norm(L[i].t));$('msg').textContent='✔ Saved!';setTimeout(()=>{i++;show()},600)}
   catch(e){$('msg').textContent='Couldn’t send ('+e.message+'). Check the internet and tap Send again.'}finally{$('sendBtn').disabled=false}};

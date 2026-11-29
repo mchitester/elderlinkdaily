@@ -566,6 +566,7 @@ export default {
     if (url.pathname === '/cfg') return cfgGet(env, url);
     if (url.pathname === '/voice-new' && request.method === 'POST') return voiceNew(request, env, url);
     if (url.pathname === '/rec' && request.method === 'POST') return recSave(request, env, url);
+    if (url.pathname === '/rec' && request.method === 'DELETE') { const pre = await recAuth(env, url); if (!pre) return new Response('forbidden', { status: 403 }); await env.VOICE.delete(pre + await sha(norm(url.searchParams.get('t') || ''))); return J({ ok: true }); }
     if (url.pathname === '/rec-list') return recList(env, url);
     if (url.pathname === '/rec-get') { if (await sha(url.searchParams.get('k') || '') !== LAURIE_HASH) return new Response('forbidden', { status: 403 }); return recGet(env, url); }
     if (url.pathname === '/report' && request.method === 'POST') return saveReport(request, env);
