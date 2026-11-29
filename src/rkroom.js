@@ -97,7 +97,7 @@ export class RkRoom {
       this.g = { code: body.code, hh: body.hh, created: Date.now(), ver: 0, status: 'play', seats, pool, table: [], turn: 0, passes: 0, log: [], winner: null, lastMove: null, when: +body.when > Date.now() ? +body.when : null, rsvp: {}, ask: null };
       this.log(`New game: ${seats.map(s => s.name).join(', ')}. ${seats[0].name} goes first.`);
       const toks = {}; if (body.claim != null) { const t = rnd(16); seats[body.claim].tok = t; toks[body.claim] = t; }
-      if (body.mamaTok) { const k = seats.findIndex(s => s.mama); if (k >= 0 && !seats[k].tok) seats[k].tok = body.mamaTok; }
+      if (body.mamaTok) { const k = seats.findIndex(s => s.mama); if (k >= 0) { seats[k].tok = body.mamaTok; if (k === body.claim) toks[k] = body.mamaTok; } }
       if (this.g.when) this.log(`Planned for ${fmtWhen(this.g.when)}.`);
       this.runBots(); await this.save(); await this.invites(body.claim); await this.alertTurn(); await this.schedSync();
       return J({ ok: true, code: body.code, tok: toks[body.claim] || null });
