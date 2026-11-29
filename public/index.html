@@ -546,6 +546,9 @@ function storyPick(){const box=h('div',{style:'display:flex;flex-wrap:wrap;gap:1
   const draw=()=>{box.innerHTML='';STORY_TYPES.forEach(([k,ic,l])=>{const on=stOn(k);box.append(h('button',{type:'button',style:`min-height:58px;padding:0 18px;border-radius:14px;font-size:1.15rem;font-weight:700;border:3px solid ${on?'#2f6b4f':'#c9bfae'};background:${on?'#e3f1e8':'#fff'};color:#1d2b4a;cursor:pointer`,
     onclick:()=>{const cur=Array.isArray(S.stories)?S.stories.slice():STORY_TYPES.map(x=>x[0]);const i=cur.indexOf(k);if(i>=0)cur.splice(i,1);else cur.push(k);S.stories=cur;saveS();beep('tap');draw()}},`${on?'☑':'☐'}  ${ic} ${l}`))})};
   draw();return box}
+function mystPick(){const box=h('div',{style:'display:flex;flex-direction:column;gap:6px;margin:8px 0 14px'});const D=['Easy: one clear clue','One clue you have to remember','Two clues together, plus a red herring','More suspects: check keys and times','Hardest: three clues and a trick'];
+  const draw=()=>{box.innerHTML='';D.forEach((d,k)=>{const lv=k+1,on=mystLv()===lv;box.append(h('button',{type:'button',style:`text-align:left;min-height:50px;padding:6px 14px;border-radius:12px;font-size:1.05rem;border:3px solid ${on?'#2f6b4f':'#c9bfae'};background:${on?'#e3f1e8':'#fff'};color:#1d2b4a;cursor:pointer`,
+    onclick:()=>{S.mystLevel=lv;saveS();beep('tap');draw()}},h('b',{},`${on?'◉':'○'}  Level ${lv} ${'⭐'.repeat(lv)}`),h('span',{style:'margin-left:10px;color:#5b6475'},d)))})};draw();return box}
 function gameOn(t){return !(Array.isArray(S.gamesOff)&&S.gamesOff.includes(t))}
 function GAMESon(){const L=GAMES.filter(g=>(g.t!=='Whodunit'||stOn('myst'))&&gameOn(g.t));return L.length?L:GAMES.slice(0,1)}
 function gamePick(){const box=h('div',{style:'display:flex;flex-wrap:wrap;gap:8px;margin:10px 0'});
@@ -616,7 +619,7 @@ const GAMES=[
  {t:'Whodunit',d:'Listen to the clues and solve the case',ic:'🕵️',fn:()=>whodunit()},
  {t:'Bunco',d:'Roll the dice with a partner. Shout Bunco!',ic:'🎲',fn:()=>bunco()},
 ];
-const APP_VERSION='11.0',APP_DATE='November 27, 2026';
+const APP_VERSION='11.1',APP_DATE='November 27, 2026';
 let homeTab='today';
 function home(tab){if(typeof tab==='string')homeTab=tab;stopTimers();inGame=false;document.querySelectorAll('.ov').forEach(o=>o.remove());if(!S.name.trim())return welcome();app.innerHTML='';
   const hr=new Date().getHours();const g=hr<12?'Good morning':hr<17?'Good afternoon':'Good evening';
@@ -678,7 +681,7 @@ function settings(){const body=frame('Settings');const f=(label,val,ph)=>{const 
   body.append(h('div',{class:'card-box'},h('h3',{style:'margin:0 0 8px'},'🏡 Where she lives'),h('div',{class:'msg small'},'Pick her senior community to get its activity calendar and reminders.'),
     facPicker((id,label)=>{S.facility=id;S.facName=label.replace(/,.*$/,'');saveS();facLoad()},{add:true}),
     seg('Activity reminders (15 minutes before)','facRemind',[['hi','Main events'],['all','Every activity'],['off','Off']]),facUpload()));
-  body.append(h('div',{class:'card-box'},fn,fBorn,fZip,fZipO,h('label',{},'Games she can play (tap to turn on or off)'),gamePick(),h('label',{},'Stories she enjoys (tap to turn on or off)'),storyPick(),f1,f2,f3,fNar,seg('Text size','size',[['L','Large'],['XL','Extra large']]),seg('Highlight cards that can be played','help',[[true,'On'],[false,'Off']]),seg('Sounds','sound',[[true,'On'],[false,'Off']]),seg('Games start automatically (she doesn\'t pick)','autoplay',[[true,'On'],[false,'Off']]),seg('Read questions and news out loud','speak',[[true,'On'],[false,'Off']]),h('div',{class:'field'},h('button',{class:'btn alt',onclick:voicePick},'🗣️ Choose the reading voice')),seg('Meal reminders 30 minutes before breakfast (8:00), lunch (11:30) and dinner (5:00)','mealsOn',[[true,'On'],[false,'Off']]),seg('Ask if she showered (every other day once she says yes)','showerOn',[[true,'On'],[false,'Off']]),seg('Phone call reminders','callsOn',[[true,'On'],[false,'Off']]),seg('Call reminders per day','callsPerDay',[[1,'Once (afternoon)'],[2,'Twice (morning & afternoon)']]),h('div',{class:'field'},h('button',{class:'btn alt',onclick:rateGames},'⭐ Rate her games (1–5)')),h('div',{class:'field'},h('button',{class:'btn alt',onclick:callSetup},'📞 People to call (up to 10)')),seg('Oxygen check 30 minutes after she opens the app, then every 3 hours','o2On',[[true,'On'],[false,'Off']]),seg('Remind her to put on oxygen if below','o2Min',[[88,'88'],[90,'90'],[92,'92'],[94,'94'],[95,'95']]),seg('Story time (reads her a short story)','storyOn',[[true,'On'],[false,'Off']]),seg('Mystery break (she solves a short whodunit)','mystOn',[[true,'On'],[false,'Off']]),seg('Movie Night needs a ticket (500 points)','movieFree',[[false,'Yes'],[true,'No, movies are free']]),seg('Laurie’s “tap the picture” game','tapMin',[[0,'Off'],[5,'Every 5 min'],[8,'Every 8 min'],[15,'Every 15 min']]),seg('Laurie asks the question of the day by herself','qotdAuto',[[true,'On'],[false,'Off']]),seg('Laurie’s talking speed','lauSpeed',[[1,'Normal'],[1.12,'A little faster'],[1.25,'Faster']]),(()=>{const st=h('div',{class:'msg small'},'');return h('div',{class:'field'},h('button',{class:'btn alt',onclick:()=>{lvFail=0;st.textContent='Loading Laurie’s voice… (up to 8 seconds)';const tm=setTimeout(()=>{st.textContent='Still waiting… the Wi-Fi may be slow.'},4000);voiceSay(`Hi, ${N()}! It’s me, Laurie. Can you hear me?`,{onstat:r=>{clearTimeout(tm);st.textContent=lauMsg(r)}})}},'🔊 Test Laurie’s voice'),st)})(),h('div',{class:'field'},h('button',{class:'btn alt',onclick:report},'📊 Activity report')),seg('Laurie reminds her of her points','lauPtsMin',[[0,'Off'],[5,'Every 5 min'],[12,'Every 12 min'],[20,'Every 20 min'],[30,'Every 30 min']]),seg('Sing-along break (carols & hymns)','singOn',[[true,'On'],[false,'Off']]),seg('Sing-along: go on to the next song by itself','singAuto',[[true,'On'],[false,'Off']]),h('div',{class:'field'},h('button',{class:'btn alt',onclick:showSetup},'📺 Her TV shows & Movie Night')),seg('Positive sayings & Bible verses','inspOn',[[true,'On'],[false,'Off']]),seg('Which kind','inspMix',[['both','Both'],['s','Sayings only'],['v','Bible verses only']]),h('div',{class:'field'},h('button',{class:'btn alt',onclick:inspFavs},'❤️ Her favorite sayings')),seg('Water reminder every 20 minutes of play','water',[[true,'On'],[false,'Off']]),seg('Pop-up breaks while playing (questions, stretch, news, sayings, stories)','breaks',[[true,'On'],[false,'Off']]),seg('Minutes of play between breaks','breakMin',[[3,'3'],[4,'4'],[5,'5'],[6,'6']]),h('div',{class:'field'},h('label',{},'For family'),h('button',{class:'btn alt',onclick:pickQuestions},'❓ Choose her trivia questions (Y / N)'),h('div',{style:'height:10px'}),h('button',{class:'btn alt',onclick:famEditor},'👪 Add family questions'),h('div',{style:'height:10px'}),h('button',{class:'btn alt',onclick:report},'📊 Activity report')),
+  body.append(h('div',{class:'card-box'},fn,fBorn,fZip,fZipO,h('label',{},'Games she can play (tap to turn on or off)'),gamePick(),h('label',{},'🕵️ Whodunit difficulty'),mystPick(),h('label',{},'Stories she enjoys (tap to turn on or off)'),storyPick(),f1,f2,f3,fNar,seg('Text size','size',[['L','Large'],['XL','Extra large']]),seg('Highlight cards that can be played','help',[[true,'On'],[false,'Off']]),seg('Sounds','sound',[[true,'On'],[false,'Off']]),seg('Games start automatically (she doesn\'t pick)','autoplay',[[true,'On'],[false,'Off']]),seg('Read questions and news out loud','speak',[[true,'On'],[false,'Off']]),h('div',{class:'field'},h('button',{class:'btn alt',onclick:voicePick},'🗣️ Choose the reading voice')),seg('Meal reminders 30 minutes before breakfast (8:00), lunch (11:30) and dinner (5:00)','mealsOn',[[true,'On'],[false,'Off']]),seg('Ask if she showered (every other day once she says yes)','showerOn',[[true,'On'],[false,'Off']]),seg('Phone call reminders','callsOn',[[true,'On'],[false,'Off']]),seg('Call reminders per day','callsPerDay',[[1,'Once (afternoon)'],[2,'Twice (morning & afternoon)']]),h('div',{class:'field'},h('button',{class:'btn alt',onclick:rateGames},'⭐ Rate her games (1–5)')),h('div',{class:'field'},h('button',{class:'btn alt',onclick:callSetup},'📞 People to call (up to 10)')),seg('Oxygen check 30 minutes after she opens the app, then every 3 hours','o2On',[[true,'On'],[false,'Off']]),seg('Remind her to put on oxygen if below','o2Min',[[88,'88'],[90,'90'],[92,'92'],[94,'94'],[95,'95']]),seg('Story time (reads her a short story)','storyOn',[[true,'On'],[false,'Off']]),seg('Mystery break (she solves a short whodunit)','mystOn',[[true,'On'],[false,'Off']]),seg('Movie Night needs a ticket (500 points)','movieFree',[[false,'Yes'],[true,'No, movies are free']]),seg('Laurie’s “tap the picture” game','tapMin',[[0,'Off'],[5,'Every 5 min'],[8,'Every 8 min'],[15,'Every 15 min']]),seg('Laurie asks the question of the day by herself','qotdAuto',[[true,'On'],[false,'Off']]),seg('Laurie’s talking speed','lauSpeed',[[1,'Normal'],[1.12,'A little faster'],[1.25,'Faster']]),(()=>{const st=h('div',{class:'msg small'},'');return h('div',{class:'field'},h('button',{class:'btn alt',onclick:()=>{lvFail=0;st.textContent='Loading Laurie’s voice… (up to 8 seconds)';const tm=setTimeout(()=>{st.textContent='Still waiting… the Wi-Fi may be slow.'},4000);voiceSay(`Hi, ${N()}! It’s me, Laurie. Can you hear me?`,{onstat:r=>{clearTimeout(tm);st.textContent=lauMsg(r)}})}},'🔊 Test Laurie’s voice'),st)})(),h('div',{class:'field'},h('button',{class:'btn alt',onclick:report},'📊 Activity report')),seg('Laurie reminds her of her points','lauPtsMin',[[0,'Off'],[5,'Every 5 min'],[12,'Every 12 min'],[20,'Every 20 min'],[30,'Every 30 min']]),seg('Sing-along break (carols & hymns)','singOn',[[true,'On'],[false,'Off']]),seg('Sing-along: go on to the next song by itself','singAuto',[[true,'On'],[false,'Off']]),h('div',{class:'field'},h('button',{class:'btn alt',onclick:showSetup},'📺 Her TV shows & Movie Night')),seg('Positive sayings & Bible verses','inspOn',[[true,'On'],[false,'Off']]),seg('Which kind','inspMix',[['both','Both'],['s','Sayings only'],['v','Bible verses only']]),h('div',{class:'field'},h('button',{class:'btn alt',onclick:inspFavs},'❤️ Her favorite sayings')),seg('Water reminder every 20 minutes of play','water',[[true,'On'],[false,'Off']]),seg('Pop-up breaks while playing (questions, stretch, news, sayings, stories)','breaks',[[true,'On'],[false,'Off']]),seg('Minutes of play between breaks','breakMin',[[3,'3'],[4,'4'],[5,'5'],[6,'6']]),h('div',{class:'field'},h('label',{},'For family'),h('button',{class:'btn alt',onclick:pickQuestions},'❓ Choose her trivia questions (Y / N)'),h('div',{style:'height:10px'}),h('button',{class:'btn alt',onclick:famEditor},'👪 Add family questions'),h('div',{style:'height:10px'}),h('button',{class:'btn alt',onclick:report},'📊 Activity report')),
    h('div',{class:'row',style:'margin-top:16px'},h('button',{class:'btn good',onclick:()=>{S.name=iN.value.trim()||S.name;S.others=[i1.value,i2.value,i3.value].map(x=>x.trim());if(typeof iNar!=='undefined')S.narrator=iNar.value.trim();if(typeof iBorn!=='undefined'){const y=parseInt(iBorn.value);if(y>1900&&y<2010)S.born=y}saveS();home()}},'Save'))))}
 
 /* ---------- 1. Tile Match ---------- */
@@ -1078,7 +1081,7 @@ function trivia(overlay){
   const drawBoard=()=>board.textContent=`⭐ Score today: ${T.dr} right out of ${T.da}     ·     All-time: ${T.right} of ${T.asked}`;
   function show(){const q=qs[qi];const opts=shuffle([q[1],q[2],q[3],q[4]]);drawBoard();
     prog.textContent=`Question ${qi+1} of 3   ·   This round: ${score} right`;qt.textContent=(famAll().some(f=>f[0]===q[0])?'👪 ':'')+q[0];later(()=>say(q[0]+' '+opts.map((o,k)=>'ABCD'[k]+'. '+o+'.').join(' ')),400);fb.innerHTML='';ctl.innerHTML='';list.innerHTML='';let done=false;
-    const btns=opts.map((o,k)=>{const b=h('button',{class:'ans',onclick:()=>pickA(o,b)},h('b',{},'ABCD'[k]+'.'),o);list.append(b);return b});
+    const btns=opts.map((o,k)=>{const b=h('button',{class:'ans',onclick:()=>pickA(o,b)},h('b',{},'ABCDE'[k]+'.'),o);list.append(b);return b});
     function pickA(o,b){if(done)return;done=true;const right=o===q[1];
       btns.forEach(x=>{if(x.lastChild.textContent===q[1])x.classList.add('right')});
       statAdd('qa');if(right)statAdd('qr');T.asked++;T.da++;if(right){score++;T.right++;T.dr++;beep('good')}else{b.classList.add('wrong');beep('soft')}store.set('tvTotal',T);drawBoard();
@@ -2171,22 +2174,141 @@ const MYSTERIES=[
   'The minister noticed something. Mrs. Hart’s purse was sitting open on the table, and peeking out of it was a little salt shaker, the kind from a restaurant.',
   'Mrs. Hart turned red. “I just wanted to win one more time,” she said.'],
   q:'Who salted the pie?',a:['Mrs. Hart','Mrs. Lee','Mrs. Burke','The minister'],
-  why:'Mrs. Hart wanted to win again, and she had a salt shaker hidden in her purse. Mrs. Lee wasn’t even there!'}];
+  why:'Mrs. Hart wanted to win again, and she had a salt shaker hidden in her purse. Mrs. Lee wasn’t even there!'},
+ /* ---- Level 2: one clue you have to remember ---- */
+ {lv:2,t:'The Case of the Hymnal Money',myst:true,p:[
+  'On Tuesday afternoon, the jar of quarters collected for new church hymnals disappeared from the coat room. Pastor Hal mentioned that the bingo hall next door is closed every Tuesday for cleaning.',
+  'Three people had been in the coat room that afternoon. Mrs. Lindquist dropped off her famous potato salad for the potluck. Mr. Ortiz came to fix the leaky kitchen faucet. And Walter, the handyman’s nephew, came to borrow a ladder.',
+  'Mrs. Lindquist said she went straight home to watch her stories. Mr. Ortiz showed the new washer he had put on the faucet, and the kitchen floor was still wet. Walter said, “I left right after I got the ladder. I spent the whole afternoon playing bingo next door.”',
+  'Pastor Hal smiled sadly. He remembered something he had said earlier.'],
+  q:'Who took the jar of quarters?',a:['Walter','Mrs. Lindquist','Mr. Ortiz','Pastor Hal'],
+  why:'Walter said he played bingo all afternoon, but the bingo hall is closed every Tuesday. His story couldn’t be true.'},
+ {lv:2,t:'The Case of the Blue Glass Vase',myst:true,p:[
+  'Miss Abernathy gives piano lessons in her front parlor. On Thursday at noon, the piano tuner came, put in new strings, and locked the piano lid. He gave her the only key and said, “No playing until Friday.”',
+  'That afternoon, someone knocked her blue glass vase off the mantel, broke it, and hid the pieces behind the sofa.',
+  'Three students had been in the house. Nancy said she was on the porch reading her music book. Peter said he was in the kitchen helping Miss Abernathy make lemonade, and she agreed. Susan said, “I was practicing my scales on the piano the whole time. You must have heard me!”',
+  'Miss Abernathy felt in her apron pocket. The piano key was right where she had put it.'],
+  q:'Who broke the vase?',a:['Susan','Nancy','Peter','The piano tuner'],
+  why:'Susan said she was playing the piano, but the lid was locked and Miss Abernathy had the only key. Nobody could have played it.'},
+ {lv:2,t:'The Case of the Shiny New Bicycle',myst:true,p:[
+  'Tommy got a brand-new bicycle for his birthday on Friday afternoon. He rode it straight to the hardware store and left it out back. Nobody else had seen it yet.',
+  'Around nine that night, on a dark, moonless evening, the bicycle disappeared from the alley.',
+  'The police chief talked to three people who had walked down that alley. Mr. Polk, the night watchman, said he heard a clatter but saw nothing in the dark. Mrs. Dunn was walking her dog, and the dog barked at something. And Eddie Ross said, “I didn’t see anything back there. I sure didn’t see any shiny red bicycle.”',
+  'The chief raised an eyebrow. Nobody had told Eddie what color the bicycle was.'],
+  q:'Who took the bicycle?',a:['Eddie Ross','Mr. Polk','Mrs. Dunn','Tommy'],
+  why:'Nobody had seen the new bike, and nobody told Eddie its color, but he knew it was shiny and red. Only the thief could have known that.'},
+ {lv:2,t:'The Case of the Lucky Raffle Ticket',myst:true,p:[
+  'Grandma Rose bought a raffle ticket for the church’s new-car raffle on Wednesday morning, and she tucked it into her cookie jar for safekeeping.',
+  'On Saturday, her number won! But when she opened the cookie jar, the ticket was gone.',
+  'Three people had been in her kitchen that week. The mailman brought a package on Monday. Her neighbor Gladys came over for coffee on Tuesday. And her grandson Billy came on Thursday and helped himself to cookies.',
+  'Grandma Rose counted the days on her fingers.'],
+  q:'Who took the ticket?',a:['Billy, her grandson','The mailman','Gladys, the neighbor','Grandma Rose herself'],
+  why:'She bought the ticket on Wednesday. The mailman and Gladys came before that, so the ticket wasn’t in the jar yet. Only Billy came after, and he reached right into the cookie jar.'},
+ /* ---- Level 3: two clues together, plus a red herring ---- */
+ {lv:3,t:'The Case of the Ruby Ring',myst:true,p:[
+  'On a rainy night at the Hotel Cleveland, Mrs. Ashford’s ruby ring vanished from her third-floor room between eight and nine o’clock. That evening the elevator was broken, and a sign said, “Please use the stairs.”',
+  'The detective found a trail of rainwater going up the stairs to the third floor, as if someone had just come in from outside.',
+  'Four guests were questioned. Mrs. Pell, who walks with a cane, was so nervous she dropped her teacup. She said she spent the evening in the first-floor lounge, and the bartender agreed. Mr. Gray said, “I came in from my walk around 8:30 and rode the elevator straight up to my room.” Miss Lane, soaking wet, said she ran in from a taxi at 9:15 and dried off in the lobby. And Dr. Hale said he had been in his room writing letters all evening. His shoes and coat were bone dry.',
+  'The detective thought about the stairs, the water, and the clock.'],
+  q:'Who took the ring?',a:['Mr. Gray','Mrs. Pell','Miss Lane','Dr. Hale'],
+  why:'The elevator was broken, so Mr. Gray lied about riding it. And he came in from the rain at 8:30, which explains the wet trail on the stairs. Miss Lane came in wet, but after nine. Mrs. Pell was only nervous, and the bartender backed her up.'},
+ {lv:3,t:'The Case of the Ruined Roses',myst:true,p:[
+  'Every year, Mrs. Whitfield wins first prize at the garden club for her yellow roses. The night before this year’s show, someone poured salt water on them, and by morning they were drooping.',
+  'The detective found two clues. Small footprints in the soft dirt, a lady’s size six. And an empty salt box from the Kroger store, tossed into the bushes.',
+  'Four club members wanted that prize. Mrs. Ames wears a size nine and shops only at the A&P. Mrs. Bell wears a size six and shops at Kroger. Mrs. Cole wears a size six, but she always buys her groceries at the A&P. And Mr. Drake said loudly that the roses were “nothing special” and he hoped they lost.',
+  'Mr. Drake was rude, but rude isn’t the same as guilty. The detective put the two clues together.'],
+  q:'Who ruined the roses?',a:['Mrs. Bell','Mrs. Ames','Mrs. Cole','Mr. Drake'],
+  why:'The footprints were a size six, which leaves Mrs. Bell and Mrs. Cole. The salt came from Kroger, and only Mrs. Bell shops there. Mr. Drake was just grumpy.'},
+ {lv:3,t:'The Case of the Picnic Cash Box',myst:true,p:[
+  'At the Fourth of July church picnic, the lemonade stand’s cash box was emptied while everyone watched the fireworks. The box had a little combination lock, and only two people knew the numbers: Mrs. Hayes, the treasurer, and Mrs. Ruiz, the club secretary.',
+  'The lock wasn’t broken. Someone had opened it with the right numbers.',
+  'During the fireworks, a teenager named Danny was seen running away from the stand, and everyone pointed at him. Danny said he was running to catch the last bus, and the driver remembered him jumping on at 9:05. Mrs. Ruiz was leading the choir in “America the Beautiful” up on the stage, in front of two hundred people. Mrs. Hayes said she went home early with a headache.',
+  'The detective said, “We can stop looking at Danny. Let’s look at the lock.”'],
+  q:'Who emptied the cash box?',a:['Mrs. Hayes, the treasurer','Danny','Mrs. Ruiz, the secretary','The bus driver'],
+  why:'The lock was opened with the combination, and only Mrs. Hayes and Mrs. Ruiz knew it. Mrs. Ruiz was on stage in front of everyone, so it had to be Mrs. Hayes. Danny was just running for his bus.'},
+ {lv:3,t:'The Case of the Top-Shelf Stamp Album',myst:true,p:[
+  'Mr. Kowal kept his prize stamp album on the very top shelf of his study, so high that he needed a step stool to reach it. After his birthday dinner on Sunday, the album was gone. The step stool was still folded up in the closet.',
+  'Four guests had stepped into the study during the party.',
+  'His sister Agnes is barely five feet tall. His friend Mr. Brandt is very tall, but he was on crutches with a broken leg and couldn’t stretch up without falling. His nephew Carl is over six feet tall and plays basketball. And the neighbor boy, Jimmy, who is nine, was caught sneaking an extra slice of birthday cake.',
+  'The detective said, “The thief never needed the stool.”'],
+  q:'Who took the stamp album?',a:['Carl, the tall nephew','Agnes, his sister','Mr. Brandt, on crutches','Jimmy, the neighbor boy'],
+  why:'The stool was never used, so the thief had to reach the top shelf alone. Agnes and Jimmy are too short, and Mr. Brandt couldn’t stretch up on crutches. That leaves Carl. Jimmy only took cake!'},
+ /* ---- Level 4: more suspects, keys and timetables ---- */
+ {lv:4,t:'The Case of the Union Station Robbery',myst:true,p:[
+  'At exactly 4:15 one snowy afternoon, someone slipped into the ticket office at Union Station and took the day’s money. The office door locks by itself, and only railroad workers carry the brass key that opens it.',
+  'At 3:50, the loudspeaker had announced that the 4:30 train from Akron was cancelled because of the snow.',
+  'Five people were in or near the station. Mr. Fenn, a conductor, had been in the coffee shop since 4:00, and the waitress said he never left his stool. Mrs. Price, a passenger, was waiting on a bench with her grandchildren. Mr. Ogden, a baggage man, said he was loading trunks onto a train on Platform 2 at 4:15. Mr. Quinn, a porter, was pushing an old man in a wheelchair, and the old man’s daughter vouched for him. And Mr. Reed, who doesn’t work for the railroad, said, “I just got off the 4:30 from Akron.”',
+  'The stationmaster added one more thing: no train stood on Platform 2 all afternoon. The detective made two lists: who had a key, and who was telling the truth.'],
+  q:'Who robbed the ticket office?',a:['Mr. Ogden, the baggage man','Mr. Reed','Mr. Fenn, the conductor','Mr. Quinn, the porter','Mrs. Price'],
+  why:'Only railroad workers had a key, so Mrs. Price and Mr. Reed couldn’t get in. Mr. Reed lied about the cancelled train, but he had no key. Mr. Fenn and Mr. Quinn were both seen by others. Mr. Ogden said he was loading a train that was never there, and he had a key.'},
+ {lv:4,t:'The Case of the Silver Cake Topper',myst:true,p:[
+  'At a wedding reception at the Polish Hall, the antique silver bride-and-groom on top of the cake disappeared. The cake was cut at 7:00. At 7:30, just as the band started its first polka, the lights went out for ten seconds. When they came back on, the silver topper was gone.',
+  'The detective learned that the lights were switched off at the fuse box, which is in the basement at the bottom of a steep flight of stairs.',
+  'Five people could have done it. Aunt Helen was dancing with the groom when the lights went out. Cousin Frank went down to the basement at 7:25, “to look for more folding chairs.” The photographer, Mr. Lutz, was taking a picture of the band. Uncle Stan was at the head table with his ankle in a cast. And Frank’s wife, Marie, was standing right next to the cake table.',
+  'The detective said, “No one could do this alone. It took two people working together.”'],
+  q:'Who took the cake topper?',a:['Cousin Frank and his wife Marie','Aunt Helen and Uncle Stan','Mr. Lutz and Cousin Frank','Uncle Stan and Marie','Aunt Helen and Mr. Lutz'],
+  why:'Someone had to be in the basement to switch off the lights, and Frank went down there just before. Someone else had to be at the cake in the dark, and that was his wife, Marie. Uncle Stan couldn’t manage the stairs, and the others were dancing or taking pictures.'},
+ {lv:4,t:'The Case of the Rare Library Book',myst:true,p:[
+  'A first edition of “Gone with the Wind” was stolen from the locked glass case at the Brooklyn library on Saturday morning. The librarian, Miss Pratt, said, “It was in the case when I went to lunch at 11:15. I was back at my desk at 11:40, and I watched the key every minute after that.”',
+  'The thief made one mistake. A single red mitten was wedged under the glass case.',
+  'The sign-in book showed five visitors. Mrs. Gage came at 9:00 and left at 9:30. Mr. Hill came at 10:00 and left at 10:20. Miss Ivy came at 10:15 and stayed until noon, and she wore no gloves at all. Young Jake came at 11:00 wearing a red scarf and red mittens. And Mr. Kemp came at 11:30, also wearing red mittens.',
+  'When the visitors signed out, Mr. Kemp had both of his mittens on. Jake said he must have dropped one of his on the sidewalk.'],
+  q:'Who stole the book?',a:['Young Jake','Mr. Kemp','Miss Ivy','Mr. Hill','Mrs. Gage'],
+  why:'The book was taken while Miss Pratt was at lunch, between 11:15 and 11:40. Only Miss Ivy, Jake and Mr. Kemp were there then. The thief left a red mitten, and Miss Ivy wore none. Mr. Kemp still had both of his, but Jake was missing one.'},
+ {lv:4,t:'The Case of the Radio Contest',myst:true,p:[
+  'WJW radio held a contest. The first caller to say the secret word would win a brand-new Frigidaire. The word, “Euclid,” was written on a card locked in the manager’s desk until the contest began at 10:00 that morning.',
+  'At 9:58, two minutes before the contest started, someone called in and said “Euclid!” The phone company traced the call to the drugstore pay phone across the street.',
+  'Five people at the station knew where the card was kept: the manager, Mr. Voss; the disc jockey, Lou; the secretary, Miss Tate; the janitor, Mr. Ulm; and the weatherman, Mr. Sands.',
+  'At 9:58, Mr. Voss was in a meeting with the owner. Lou was on the air, playing records and talking, the whole hour. The janitor saw Miss Tate typing at her desk at 9:57. Miss Tate said the janitor had been mopping the hallway all morning. And Mr. Sands said he had stepped out at 9:50 for a cup of coffee at the drugstore.'],
+  q:'Who cheated in the contest?',a:['Mr. Sands, the weatherman','Lou, the disc jockey','Miss Tate, the secretary','Mr. Ulm, the janitor','Mr. Voss, the manager'],
+  why:'The call came from the drugstore pay phone at 9:58. Everyone else was seen at the station, but Mr. Sands went to that very drugstore at 9:50.'},
+ /* ---- Level 5: the hardest, three clues and a trick ---- */
+ {lv:5,t:'The Case of the Fast Clock',myst:true,p:[
+  'At the Higgins house, someone took Mr. Higgins’ gold pocket watch from the desk in his upstairs study. In the scuffle, the desk clock was knocked to the floor and stopped. Its hands showed 9:10.',
+  'The next morning, Mrs. Higgins mentioned, “That old desk clock has always run twenty minutes fast. We never did get it fixed.”',
+  'Five people were in or around the house that evening. Bertha, the cook, played cards in the kitchen with Mr. Moss, the gardener, from 8:45 until 9:30. The nephew, Arthur, was at the picture show until 9:00, and his ticket stub proved it. Lucy, the maid, said she was upstairs turning down the beds from 8:40 to 9:00, alone. And Mr. Dale, the chauffeur, drove Mrs. Higgins to her sister’s at 8:30, and they both got back at 9:05.',
+  'Arthur pointed at the clock. “It says 9:10, so everyone was home!” The detective shook his head. “That clock isn’t telling us 9:10.”'],
+  q:'Who took the watch?',a:['Lucy, the maid','Arthur, the nephew','Mr. Dale, the chauffeur','Bertha, the cook','Mr. Moss, the gardener'],
+  why:'The clock ran twenty minutes fast, so it really stopped at 8:50. At 8:50, Bertha and Mr. Moss were playing cards together, Arthur was at the picture show, and Mr. Dale was out driving Mrs. Higgins. Only Lucy was alone upstairs, right next to the study.'},
+ {lv:5,t:'The Case of the Melting Ice',myst:true,p:[
+  'On a hot July afternoon at a lake cottage, Mrs. Fairchild’s diamond bracelet was taken from her dressing table. Next to the empty jewelry box sat a glass of iced tea with ice cubes still floating in it.',
+  'The detective looked at his watch. It was 3:00. “On a day this hot, ice melts in about fifteen minutes. The thief was in here after 2:45.”',
+  'Six guests were at the cottage. Mr. Grant had been fishing in the rowboat since noon, and everyone on the porch watched him row in at 3:00. Mrs. Hale and Miss Ivers played croquet together on the lawn from 2:00 to 3:00. Mr. Jordan said he napped in the hammock from 2:30 to 3:00, alone. Young Kitty was swimming off the dock from 2:45 to 3:00, and she was still dripping. And Mr. Lowe was alone in the kitchen making lemonade from 2:40 to 2:55.',
+  'The only pitcher of iced tea was in the kitchen, right next to Mr. Lowe’s lemonade. And Mr. Jordan said, “I never touch iced tea. Ask anyone.” Everyone agreed.'],
+  q:'Who took the bracelet?',a:['Mr. Lowe','Mr. Jordan','Young Kitty','Mr. Grant','Mrs. Hale'],
+  why:'The thief was there after 2:45. Mr. Grant was out on the lake, Mrs. Hale and Miss Ivers were playing croquet together, and Kitty was swimming. That left Mr. Jordan and Mr. Lowe, both alone. The iced tea came from the kitchen where Mr. Lowe was, and Mr. Jordan never drinks it.'},
+ {lv:5,t:'The Case of the Poison Pen Letters',myst:true,p:[
+  'Someone has been sending nasty, unsigned letters to members of the Brooklyn Garden Club. The newest one said, “Your petunias are a disgrace. You will recieve no ribbon this year.”',
+  'The detective noticed three things. “Receive” was misspelled as “recieve.” The ink was smudged along every line, the way it smears when a left-handed writer drags a hand across fresh ink. And the paper smelled faintly of lavender.',
+  'There were five suspects. The detective checked the club sign-in sheet, where each one had written a note. Mrs. Abbott, left-handed, wrote, “Hope to receive a ribbon,” spelled correctly. Mrs. Burke, right-handed, wrote, “I will recieve guests at noon.” Mrs. Carver, left-handed, wrote, “Glad to recieve the seed catalog.” Mrs. Dalton, left-handed, wrote, “Can’t wait to recieve my ribbon.” And Mr. Ellis, right-handed, never misspells a word.',
+  'At the next meeting, the detective noticed that Mrs. Carver wore rose perfume, and Mrs. Dalton kept lavender sachets in her handbag.'],
+  q:'Who wrote the letters?',a:['Mrs. Dalton','Mrs. Carver','Mrs. Burke','Mrs. Abbott','Mr. Ellis'],
+  why:'The writer was left-handed and misspelled “receive.” That leaves Mrs. Carver and Mrs. Dalton. The paper smelled of lavender, and Mrs. Dalton carries lavender sachets.'},
+ {lv:5,t:'The Case of the Ferris Twins',myst:true,p:[
+  'The Ferris twins, Ray and Roy, look exactly alike, red hair and all. On Friday at 10:00, right at closing, someone took the money from the register at their uncle’s diner. The cook saw the thief only from behind: a red-haired man in a green jacket, who reached into the register with his left hand.',
+  'Ray is left-handed. Roy is right-handed. Both twins own green jackets.',
+  'Ray said he was bowling until 10:30, and the alley’s score sheet was signed at 10:25. Roy said he was home asleep, all alone. Gene, the busboy, also has red hair and is left-handed, but he only owns a brown jacket. Hank, the dishwasher, is completely bald. And the twins’ cousin Rita was at the movies.',
+  'The detective visited the bowling alley. The clerk said, “One of the Ferris boys bowled here all night. I can’t tell them apart.” Then the detective looked closely at the score sheet. Whoever signed it had written with his right hand.'],
+  q:'Who robbed the register?',a:['Ray, while Roy bowled in his place','Roy, by himself','Gene, the busboy','Hank, the dishwasher','Rita, the cousin'],
+  why:'The thief had red hair, a green jacket, and used his left hand. Gene’s jacket is brown, Hank is bald, and Rita isn’t a man. So it was a twin. The left-handed twin is Ray, but the bowling sheet was signed right-handed, by Roy. They switched places so Ray would have an alibi!'}];
 
-function whodunit(){const body=frame('Whodunit');const done=store.get('mystDone',[]);let fresh=MYSTERIES.filter(m=>!done.includes(m.t));if(!fresh.length){store.set('mystDone',[]);fresh=MYSTERIES.slice()}const st=fresh[0];const solved=store.get('mystSolved',0);
+function whodunit(){const body=frame('Whodunit');const st=mystNext();const solved=store.get('mystSolved',0);
   body.append(h('div',{class:'card-box',style:'max-width:720px;margin:16px auto;padding:26px;text-align:center'},
     h('div',{style:'font-size:4.5rem'},'🕵️'),h('div',{style:'font-size:1.9rem;font-weight:700;font-family:var(--serif,Georgia,serif);margin:8px 0'},`Detective ${N()}`),
     h('div',{class:'msg'},solved?`You’ve solved ${solved} case${solved>1?'s':''} so far!`:'Your first case is waiting.'),
-    h('div',{style:'font-size:1.4rem;margin:18px 0 6px'},'📁 Today’s case:'),h('div',{style:'font-size:1.6rem;font-weight:700'},st.t),
+    h('div',{style:'font-size:1.4rem;margin:18px 0 6px'},`📁 Today’s case · ${'⭐'.repeat(mystLv())} Level ${mystLv()}`),h('div',{style:'font-size:1.6rem;font-weight:700'},st.t),
     h('div',{class:'msg small',style:'margin-top:8px'},'Listen for the clues, then pick who did it.'),
     h('button',{class:'btn good',style:'min-height:72px;font-size:1.5rem;margin-top:18px;padding:0 34px',onclick:()=>{beep('tap');storyShow(st);const t=setInterval(()=>{if(!document.querySelector('.exlayer')){clearInterval(t);if(body.isConnected)whodunit()}},700);timers.push(t)}},'🔍 Open the case')));
   sayParts(`Detective ${N()}, you have a new case!`,st.t+'.',`Tap “Open the case” when you’re ready.`)}
-function mystAsk(){const done=store.get('mystDone',[]);let fresh=MYSTERIES.filter(m=>!done.includes(m.t));if(!fresh.length){store.set('mystDone',[]);fresh=MYSTERIES.slice()}const st=fresh[0];
+function mystLv(){return Math.min(5,Math.max(1,+S.mystLevel||1))}
+function mystPool(){const L=MYSTERIES.filter(m=>(m.lv||1)===mystLv());return L.length?L:MYSTERIES}
+function mystNext(){const done=store.get('mystDone',[]),P=mystPool();let fresh=P.filter(m=>!done.includes(m.t));if(!fresh.length){store.set('mystDone',done.filter(t=>!P.some(m=>m.t===t)));fresh=P.slice()}return fresh[0]}
+function mystAsk(){const st=mystNext();
   beep('good');say(`Time for a mystery, ${N()}! Would you like to solve a case?`);
   modal(`🕵️ ${N()} the Detective`,`Here’s a short mystery: “${st.t}.” Listen for the clues, then pick who did it!`,[['Let’s solve it!',()=>{stopSay();storyShow(st)},'good'],['Maybe later',()=>stopSay(),'alt']],h('div',{style:'font-size:4rem'},'🔍'));return true}
 
 function mystQuestion(st,layer,box){const opts=shuffle(st.a.slice());const fb=h('div'),list=h('div');let done=false;
-  box.innerHTML='';box.append(h('div',{class:'qtext',style:'margin-top:10px'},'🔍 '+st.q),list,fb);say(st.q+' '+opts.map((o,k)=>'ABCD'[k]+'. '+o+'.').join(' '));
+  box.innerHTML='';box.append(h('div',{class:'qtext',style:'margin-top:10px'},'🔍 '+st.q),list,fb);say(st.q+' '+opts.map((o,k)=>'ABCDE'[k]+'. '+o+'.').join(' '));
   const btns=opts.map((o,k)=>{const b=h('button',{class:'ans',onclick:()=>{if(done)return;done=true;const right=o===st.a[0];
     btns.forEach(x=>{if(x.lastChild.textContent===st.a[0])x.classList.add('right')});if(!right)b.classList.add('wrong');
     const sv=store.get('mystSolved',0)+(right?1:0);store.set('mystSolved',sv);statAdd('myst');
@@ -2194,7 +2316,7 @@ function mystQuestion(st,layer,box){const opts=shuffle(st.a.slice());const fb=h(
     const head=right?`Case closed! Great detective work, ${N()}!`:`Good try! It was ${st.a[0]}.`;say(head+' '+st.why);
     fb.append(h('div',{class:'msg'},head),h('div',{class:'fact'},'💡 '+st.why),h('div',{class:'msg small'},`🕵️ Cases solved: ${sv}`),
       h('div',{class:'row',style:'margin:12px 0 24px'},h('button',{class:'btn good',onclick:()=>{stopSay();layer.remove();playSec=0;store.set('playSec',0)}},'Back to my game')));
-    later(()=>fb.scrollIntoView({behavior:'smooth',block:'center'}),100)}},h('b',{},'ABCD'[k]+'.'),o);list.append(b);return b});
+    later(()=>fb.scrollIntoView({behavior:'smooth',block:'center'}),100)}},h('b',{},'ABCDE'[k]+'.'),o);list.append(b);return b});
   later(()=>box.scrollIntoView({behavior:'smooth',block:'start'}),100)}
 
 
