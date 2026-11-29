@@ -425,6 +425,8 @@ h1,h2,h3,.hi,.mbox .big,.top h1,.gtile b{font-family:var(--serif);letter-spacing
 .facadd{margin-top:6px}.facadd summary{cursor:pointer;font-weight:700;padding:6px 0}.facadd input{display:block;width:100%;box-sizing:border-box;margin:6px 0;padding:10px;font-size:1.05rem;border-radius:10px;border:1px solid var(--line)}
 .onb-fac{max-width:520px;margin:10px auto 0;color:var(--ink)}
 .lau-face{width:104px;height:104px;border-radius:50%;overflow:hidden;box-shadow:0 0 0 4px #fffdf8,0 0 0 7px var(--gold);transition:transform .15s,box-shadow .15s}.lau-face img{width:100%;height:100%;object-fit:cover;display:block}
+.lau-face{position:relative}.lau-vid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#fffdf8}
+.lau.vid .lau-face{width:240px;height:320px;border-radius:22px;animation:none;box-shadow:0 0 0 4px #fffdf8,0 0 0 7px var(--gold)}.lau.vid .lau-fig{padding:8px 10px 4px}
 .lau-nm{text-align:center;font-weight:700;font-size:1rem;color:var(--ink);margin-top:6px}
 .lau.talk .lau-face{animation:faceTalk .5s ease-in-out infinite alternate}@keyframes faceTalk{from{transform:scale(1);box-shadow:0 0 0 4px #fffdf8,0 0 0 7px var(--gold)}to{transform:scale(1.05) rotate(-1.5deg);box-shadow:0 0 0 4px #fffdf8,0 0 0 9px var(--gold),0 0 22px 6px rgba(201,160,60,.55)}}
 .sp-face{width:190px;height:190px;border-radius:50%;overflow:hidden;margin:18px auto 10px;box-shadow:0 0 0 5px #fffdf8,0 0 0 9px var(--gold),0 12px 30px rgba(0,0,0,.3);animation:faceIn .8s cubic-bezier(.3,1.4,.5,1)}.sp-face img{width:100%;height:100%;object-fit:cover}
@@ -619,7 +621,7 @@ const GAMES=[
  {t:'Whodunit',d:'Listen to the clues and solve the case',ic:'🕵️',fn:()=>whodunit()},
  {t:'Bunco',d:'Roll the dice with a partner. Shout Bunco!',ic:'🎲',fn:()=>bunco()},
 ];
-const APP_VERSION='11.2',APP_DATE='November 27, 2026';
+const APP_VERSION='11.3',APP_DATE='November 27, 2026';
 let homeTab='today';
 function home(tab){if(typeof tab==='string')homeTab=tab;stopTimers();inGame=false;document.querySelectorAll('.ov').forEach(o=>o.remove());if(!S.name.trim())return welcome();app.innerHTML='';
   const hr=new Date().getHours();const g=hr<12?'Good morning':hr<17?'Good afternoon':'Good evening';
@@ -1249,7 +1251,9 @@ function lvUnlock(){if(lvUnlocked)return;try{if(navigator.audioSession)navigator
 ['touchend','click','keydown'].forEach(ev=>addEventListener(ev,lvUnlock,{capture:true,passive:true}));
 function lvUse(){return LV_OK&&S.lauVoice!==false&&S.voiceMode!=='ipad'&&lvFail<3}
 function ttsQ(){return S.voiceMode==='custom'&&store.get('household','')?'&h='+store.get('household',''):''}
-function lvStop(){lvSeq++;try{if(lvAud){lvAud.onended=null;lvAud.onerror=null;lvAud.pause()}}catch(e){}lvBusy=false}
+function lauVidStart(url,a){try{lauForce=true;lauShow();lauForce=false;const f=lauEl&&lauEl.querySelector('.lau-face');if(!f)return;lauVidStop();const v=document.createElement('video');v.className='lau-vid';v.muted=true;v.playsInline=true;v.setAttribute('playsinline','');v.src=url;f.append(v);lauEl.classList.add('vid');v.currentTime=a.currentTime||0;const p=v.play();if(p&&p.catch)p.catch(()=>lauVidStop());v.onerror=()=>lauVidStop();v.onended=()=>setTimeout(()=>{if(v.isConnected)lauVidStop()},150)}catch(e){}}
+function lauVidStop(){try{if(!lauEl)return;lauEl.querySelectorAll('.lau-vid').forEach(v=>{v.pause();v.remove()});lauEl.classList.remove('vid')}catch(e){}}
+function lvStop(){lauVidStop();lvSeq++;try{if(lvAud){lvAud.onended=null;lvAud.onerror=null;lvAud.pause()}}catch(e){}lvBusy=false}
 function speaking(){return lvBusy||(canSpeak&&(()=>{try{return speechSynthesis.speaking}catch(e){return false}})())}
 function clean(t){return String(t).replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu,'').replace(/\s+/g,' ').trim()}
 function synthSpeak(t,rate,onend){lvLast='ipad';if(!canSpeak){onend&&onend();return}try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.rate=rate||.88;u.lang='en-US';setVoice(u);if(onend){u.onend=onend;u.onerror=()=>{}}speechSynthesis.speak(u)}catch(e){}}
@@ -1258,10 +1262,10 @@ function voiceSay(t,opt){opt=opt||{};const txt=clean(t);if(!txt){opt.onend&&opt.
   if(opt.force)lvFail=0;if(!(opt.force?LV_OK:lvUse())){synthSpeak(txt,opt.rate,opt.onend);opt.onstat&&opt.onstat('ipad');return}
   const id=++lvSeq;lvBusy=true;const ac=new AbortController();const to=setTimeout(()=>ac.abort(),8000);
   const fail=why=>{clearTimeout(to);if(id!==lvSeq)return;lvBusy=false;lvLast='fail:'+why;if(why!=='blocked')lvFail++;synthSpeak(txt,opt.rate,opt.onend);opt.onstat&&opt.onstat('fail:'+why)};
-  let isRec=false;fetch(TTS_URL+'?t='+encodeURIComponent(txt)+ttsQ(),{signal:ac.signal,cache:'no-cache',headers:LV_SITE?{'X-Eld':'1'}:{}}).then(r=>{if(!r.ok)throw new Error('http '+r.status);isRec=r.headers.get('X-Voice')==='rec';return r.blob()})
+  let isRec=false,isVid=false;fetch(TTS_URL+'?t='+encodeURIComponent(txt)+ttsQ(),{signal:ac.signal,cache:'no-cache',headers:LV_SITE?{'X-Eld':'1'}:{}}).then(r=>{if(!r.ok)throw new Error('http '+r.status);isRec=r.headers.get('X-Voice')==='rec';isVid=isRec&&r.headers.get('X-Video')==='1';return r.blob()})
    .then(bl=>{clearTimeout(to);if(id!==lvSeq)return;if(lvURL)URL.revokeObjectURL(lvURL);lvURL=URL.createObjectURL(bl);const a=lvEl();
-     a.onended=()=>{if(id!==lvSeq)return;lvBusy=false;opt.onend&&opt.onend()};a.onerror=()=>fail('decode');a.src=lvURL;try{a.preservesPitch=true;a.webkitPreservesPitch=true;a.mozPreservesPitch=true}catch(e){}a.defaultPlaybackRate=a.playbackRate=isRec?1:+(S.lauSpeed||1.12);
-     const pr=a.play();if(pr&&pr.then)pr.then(()=>{lvFail=0;lvLast=isRec?'laurie-real':'laurie';lvUnlocked=true;opt.onstat&&opt.onstat(lvLast)}).catch(()=>fail('blocked'));else lvLast='laurie'})
+     a.onended=()=>{lauVidStop();if(id!==lvSeq)return;lvBusy=false;opt.onend&&opt.onend()};a.onerror=()=>fail('decode');a.src=lvURL;try{a.preservesPitch=true;a.webkitPreservesPitch=true;a.mozPreservesPitch=true}catch(e){}a.defaultPlaybackRate=a.playbackRate=isRec?1:+(S.lauSpeed||1.12);
+     const pr=a.play();if(pr&&pr.then)pr.then(()=>{if(isVid)lauVidStart(lvURL,a);lvFail=0;lvLast=isRec?'laurie-real':'laurie';lvUnlocked=true;opt.onstat&&opt.onstat(lvLast)}).catch(()=>fail('blocked'));else lvLast='laurie'})
    .catch(e=>fail(String(e&&e.message||e).slice(0,40)))}
 function voicePause(){try{if(lvBusy&&lvAud)lvAud.pause();else speechSynthesis.pause()}catch(e){}}
 function voiceResume(){try{if(lvBusy&&lvAud)lvAud.play();else speechSynthesis.resume()}catch(e){}}
