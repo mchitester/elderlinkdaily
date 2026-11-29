@@ -118,6 +118,7 @@ input{font:inherit;-webkit-user-select:text;user-select:text}
 .chip{width:26px;height:26px;border-radius:50%;background:var(--accent2);box-shadow:inset 0 0 0 4px rgba(255,255,255,.45)}
 .center{background:#2e6b45;color:#fff;border-radius:50%;aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:inset 0 0 0 6px rgba(255,255,255,.2)}
 .dice{display:flex;gap:10px;margin:6px 0}
+.sp-gear{position:fixed;top:calc(14px + env(safe-area-inset-top));right:14px;z-index:50;font:inherit;font-weight:700;font-size:1.1rem;padding:10px 16px;border-radius:14px;border:2px solid #d9bd78;background:#ffffffe6;color:#1d2b4a;cursor:pointer}
 .bk-tbl{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-width:760px;margin:10px auto}.bk-seat{background:#fff;border:3px solid #e3dccd;border-radius:14px;padding:8px;text-align:center;font-size:1.1rem}.bk-seat small{display:block;color:var(--muted)}.bk-seat.us{background:#f1f8f3}.bk-seat.turn{border-color:#c9962b;box-shadow:0 0 0 4px #c9962b44}
 .bk-team{background:#fff;border:3px solid #e3dccd;border-radius:16px;padding:8px 22px;min-width:200px}.bk-team.us{border-color:#2f6b4f}.bk-team small{color:var(--muted)}
 .bk-dice{display:flex;gap:18px;justify-content:center;margin:14px 0}.bk-die{width:96px;height:96px;background:#fff;border-radius:18px;box-shadow:0 4px 0 #0003,0 6px 14px #0002;display:grid;grid-template-columns:repeat(3,1fr);padding:12px;gap:4px}.bk-die i{border-radius:50%}.bk-die i.on{background:#1d2b4a}.bk-die.hot{background:#fff4c4;box-shadow:0 0 0 5px #c9962b,0 6px 14px #0003}.bk-die.hot i.on{background:#b3261e}
@@ -614,7 +615,7 @@ const GAMES=[
  {t:'Whodunit',d:'Listen to the clues and solve the case',ic:'🕵️',fn:()=>whodunit()},
  {t:'Bunco',d:'Roll the dice with a partner. Shout Bunco!',ic:'🎲',fn:()=>bunco()},
 ];
-const APP_VERSION='10.6',APP_DATE='November 27, 2026';
+const APP_VERSION='10.7',APP_DATE='November 27, 2026';
 let homeTab='today';
 function home(tab){if(typeof tab==='string')homeTab=tab;stopTimers();inGame=false;document.querySelectorAll('.ov').forEach(o=>o.remove());if(!S.name.trim())return welcome();app.innerHTML='';
   const hr=new Date().getHours();const g=hr<12?'Good morning':hr<17?'Good afternoon':'Good evening';
@@ -2599,7 +2600,8 @@ function splash(){const vi=store.get('spIdx',0);store.set('spIdx',vi+1);const V=
     h('button',{class:'sp-go',onclick:go},'Tap to begin  ›'),h('div',{class:'sp-ver'},`Version ${APP_VERSION} · ${APP_DATE}`));
   const nar=S.narrator==null?'Laurie':S.narrator;
   const narr=nar?h('div',{class:'sp-nar'},h('div',{class:'sp-hi'},`Hi, ${N()}!`),h('div',{class:'sp-small'},'Your narrator today is'),narFace()?h('div',{class:'sp-face'},h('img',{src:narFace(),alt:''})):spScene(2,V),h('div',{class:'sp-who2'},nar),h('div',{class:'sp-tag'},'She’ll read your stories, mysteries and verses')):null;
-  L.append(logo,narr,greet);document.body.append(L);
+  const gearB=h('button',{class:'sp-gear','aria-label':'Settings',onclick:e=>{e.stopPropagation();gone=true;clearTimeout(auto);stopSay&&stopSay();L.remove();try{home()}catch(x){}adminGate(settings)}},'⚙︎ Settings');
+  L.append(logo,narr,greet,gearB);document.body.append(L);
   let narSaid=false;const narSay=()=>{if(narSaid||!narr||!S.speak)return;narSaid=true;try{say(`Hi, ${N()}! It’s me, ${nar}! I’ll be your narrator today.`)}catch(e){}};
   if(narr){setTimeout(()=>{if(!L.classList.contains('step2')){L.classList.add('stepN');narSay()}},3600);setTimeout(()=>{L.classList.add('step2')},8200)}
   else setTimeout(()=>L.classList.add('step2'),3600);
