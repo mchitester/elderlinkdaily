@@ -76,7 +76,8 @@ export class RkRoom {
         body: new URLSearchParams({ To: p.phone, From: tw.from, Body: `Elder Link Daily: It's your turn in Rummikub with ${mama}! https://elderlinkdaily.com/rummikub/?g=${g.code}&n=${encodeURIComponent(s.name)} Reply STOP to opt out.` }) });
     } catch (e) {}
   }
-  async fetch(request) {
+  async fetch(request) { try { return await this.handle(request); } catch (e) { return J({ ok: false, why: 'Server error: ' + (e && e.message), stack: String(e && e.stack).slice(0, 400) }, 500); } }
+  async handle(request) {
     const url = new URL(request.url), act = url.pathname.split('/').pop();
     const body = request.method === 'POST' ? JSON.parse((await request.text()) || '{}') : {};
     if (act === 'init') {
