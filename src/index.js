@@ -78,7 +78,7 @@ async function recList(env, url) {
   if (!pre) return new Response('forbidden', { status: 403 });
   let out = [], cursor;
   do { const l = await env.VOICE.list({ prefix: pre, cursor }); out = out.concat(l.keys.filter(k => pre !== 'rec:' || /^rec:[0-9a-f]{64}$/.test(k.name)).filter(k => k.metadata && k.metadata.text).map(k => url.searchParams.get('full') ? { t: k.metadata.text, v: /^video\//.test(k.metadata.type || '') } : k.metadata.text)); cursor = l.list_complete ? null : l.cursor; } while (cursor);
-  return new Response(JSON.stringify(out.map(norm)), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+  return new Response(JSON.stringify(out.map(x => typeof x === 'string' ? norm(x) : { t: norm(x.t), v: x.v })), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 }
 
 async function recGet(env, url) {
