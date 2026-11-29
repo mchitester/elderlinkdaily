@@ -403,6 +403,8 @@ h1,h2,h3,.hi,.mbox .big,.top h1,.gtile b{font-family:var(--serif);letter-spacing
 .nq{margin-top:10px}.nqbtn{margin-top:12px;font-size:1.15rem!important;min-height:60px!important;width:100%}.nqh{text-transform:none;letter-spacing:0;font-size:1.3rem;color:var(--ink);margin-bottom:10px}.nqh.ok{color:var(--good)}
 .qa .btn.nope{opacity:.35;text-decoration:line-through}
 .memb{margin-top:12px;font-size:1.25rem!important;min-height:68px;width:100%;max-width:560px}
+.exlayer.memx:has(.feelrow){overflow-y:auto}.feelrow{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:16px 0}.feelrow.sm{grid-template-columns:repeat(4,1fr)}.feelb{display:flex;flex-direction:column;align-items:center;gap:6px;padding:16px 8px;border-radius:20px;border:3px solid #d9cdb4;background:#fffdf8;font:inherit;font-size:1.35rem;font-weight:800;color:var(--ink,#1b2a4a);min-height:130px;justify-content:center}.feelb .fic{font-size:3.6rem;line-height:1}.feelrow.sm .feelb{min-height:110px;font-size:1.1rem}.feelrow.sm .fic{font-size:2.6rem}.feelb.on{border-color:#2f6b4f;background:#e3f1e8;box-shadow:0 0 0 3px #2f6b4f55}
+.apptl{margin-top:8px;font-weight:800;font-size:1.15rem;color:#7a2e2e}.apptl .tm{color:#5b6475;font-weight:700}
 .exlayer.memx{background:var(--bg,#f7f2e8)!important;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px}
 .mem-in{max-width:760px;width:100%}.memx .ptitle{font-family:var(--serif,serif);font-size:2.3rem;color:var(--ink);margin-bottom:8px}.qa .btn{min-width:84px}.mem-row,.mem-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:20px 0}
 .mem-card{background:var(--card);border-radius:20px;box-shadow:0 0 0 1px var(--line),0 6px 18px rgba(27,42,74,.08);padding:16px 8px;font-size:1.3rem;font-weight:700;color:var(--ink);font-family:inherit;border:0;cursor:pointer}
@@ -444,7 +446,7 @@ const $=s=>document.querySelector(s);
 function appIn(e,...k){e.append(...k.flat().filter(x=>x!=null&&x!==false))}
 function h(tag,props,...kids){const e=document.createElement(tag);props=props||{};for(const k in props){const v=props[k];if(k==='class')e.className=v;else if(k==='style')e.style.cssText=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(v!==false&&v!=null)e.setAttribute(k,v===true?'':v)}for(const c of kids.flat(3)){if(c==null||c===false)continue;e.append(c.nodeType?c:document.createTextNode(c))}return e}
 const store={get(k,d){try{const v=localStorage.getItem('gr_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('gr_'+k,JSON.stringify(v))}catch(e){}}};
-let S=Object.assign({name:'',others:['Sam','Ruby','Joe'],size:'L',help:true,sound:true,breaks:true,breakMin:4,speak:true,water:true,reportOn:false,autoplay:true,mealsOn:true,showerOn:true,o2On:true,o2Min:95,callsOn:true,callsPerDay:1,inspOn:true,inspMix:'both',storyOn:true,mystOn:true,facility:'',facName:'',facRemind:'hi',lauVoice:true,lauSpeed:1.12,lauPtsMin:12,tapMin:8,singOn:true,born:1934,movieOn:true,movieDay:5,movieTime:'19:00',callers:['Marty','Bill','Bob','David','Ricky','','','','','']},store.get('settings',{}));
+let S=Object.assign({name:'',others:['Sam','Ruby','Joe'],size:'L',help:true,sound:true,breaks:true,breakMin:4,speak:true,water:true,reportOn:false,autoplay:true,mealsOn:true,showerOn:true,o2On:true,o2Min:95,callsOn:true,callsPerDay:1,inspOn:true,inspMix:'both',storyOn:true,mystOn:true,facility:'',facName:'',facRemind:'hi',feelOn:true,lauVoice:true,lauSpeed:1.12,lauPtsMin:12,tapMin:8,singOn:true,born:1934,movieOn:true,movieDay:5,movieTime:'19:00',callers:['Marty','Bill','Bob','David','Ricky','','','','','']},store.get('settings',{}));
 function applySize(){document.documentElement.style.setProperty('--fs',S.size==='XL'?'26px':'22px')}
 function saveS(){store.set('settings',S);applySize()}
 applySize();
@@ -621,7 +623,7 @@ const GAMES=[
  {t:'Whodunit',d:'Listen to the clues and solve the case',ic:'🕵️',fn:()=>whodunit()},
  {t:'Bunco',d:'Roll the dice with a partner. Shout Bunco!',ic:'🎲',fn:()=>bunco()},
 ];
-const APP_VERSION='11.3',APP_DATE='November 27, 2026';
+const APP_VERSION='11.4',APP_DATE='November 27, 2026';
 let homeTab='today';
 function home(tab){if(typeof tab==='string')homeTab=tab;stopTimers();inGame=false;document.querySelectorAll('.ov').forEach(o=>o.remove());if(!S.name.trim())return welcome();app.innerHTML='';
   const hr=new Date().getHours();const g=hr<12?'Good morning':hr<17?'Good afternoon':'Good evening';
@@ -641,8 +643,9 @@ function home(tab){if(typeof tab==='string')homeTab=tab;stopTimers();inGame=fals
           h('button',{class:'btn alt',style:'margin-top:10px;min-height:60px;font-size:1.2rem',onclick:e=>{beep('tap');const g=h('div',{class:'games',style:'margin-top:12px;max-height:44vh;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:4px;border-radius:14px;box-shadow:inset 0 -12px 12px -12px #0003'},GAMESon().map(x=>h('button',{class:'gtile',onclick:()=>{beep('tap');const r=store.get('recentGames',[]);r.push(x.t);store.set('recentGames',r.slice(-6));const ev=everPlayed();if(!ev.includes(x.t)){ev.push(x.t);store.set('everPlayed',ev)}x.fn()}},h('div',{class:'ic'},x.ic),h('div',{},h('b',{},x.t),h('span',{},x.d)))));e.target.replaceWith(g)}},'🧩 Or pick a game'))
         :h('div',{class:'games'},GAMESon().map(x=>h('button',{class:'gtile',onclick:()=>{beep('tap');x.fn()}},h('div',{class:'ic'},x.ic),h('div',{},h('b',{},x.t),h('span',{},x.d))))),
       h('div',{class:'row homebtns'},h('button',{class:'btn',onclick:movieNight},'🎟️ Movie Night')))}
-  else{pane=h('div',{class:'hello'},h('button',{class:'gear',onclick:()=>adminGate(settings),'aria-label':'Settings'},'⚙︎'),h('button',{class:'byebtn',onclick:closeApp},'👋 Close'),h('div',{class:'brand'},'Elder Link Daily'),h('div',{class:'hi'},`${g}, ${N()}!`),todayBanner(),facLine(),
-      h('div',{class:'row',style:'margin-top:14px;gap:12px'},h('button',{class:'btn good bignext',onclick:()=>go('play')},'🎲 Let’s play ›'),LV_SITE?h('button',{class:'btn bignext',onclick:()=>vcPick()},'📹 Video call'):null))}
+  else{pane=h('div',{class:'hello'},h('button',{class:'gear',onclick:()=>adminGate(settings),'aria-label':'Settings'},'⚙︎'),h('button',{class:'byebtn',onclick:closeApp},'👋 Close'),h('div',{class:'brand'},'Elder Link Daily'),h('div',{class:'hi'},`${g}, ${N()}!`),todayBanner(),facLine(),apptLine(),
+      h('div',{class:'row',style:'margin-top:14px;gap:12px'},h('button',{class:'btn good bignext',onclick:()=>go('play')},'🎲 Let’s play ›'),LV_SITE?h('button',{class:'btn bignext',onclick:()=>vcPick()},'📹 Video call'):null,LV_SITE?h('button',{class:'btn alt bignext',onclick:()=>{beep('tap');memoRec({})}},'🎙️ Tell my family'):null))}
+  if(homeTab==='today')timers.push(setTimeout(()=>{if(homeTab==='today'&&document.querySelector('.h3'))feelCheck()},3500));
   if(homeTab==='today'&&S.qotdAuto!==false){const day=Math.floor(Date.now()/864e5),A=store.get('qotdAns',{});
     if(A.d!==day)timers.push(setTimeout(()=>{if(homeTab!=='today'||inGame||document.querySelector('.ov,.exlayer,.splash')||!document.querySelector('.h3'))return;home('ask')},10000))}
   app.append(h('div',{class:'wrap homegrid h3'},pane,
@@ -682,7 +685,7 @@ function settings(){const body=frame('Settings');const f=(label,val,ph)=>{const 
   body.append(helper);
   body.append(h('div',{class:'card-box'},h('h3',{style:'margin:0 0 8px'},'🏡 Where she lives'),h('div',{class:'msg small'},'Pick her senior community to get its activity calendar and reminders.'),
     facPicker((id,label)=>{S.facility=id;S.facName=label.replace(/,.*$/,'');saveS();facLoad()},{add:true}),
-    seg('Activity reminders (15 minutes before)','facRemind',[['hi','Main events'],['all','Every activity'],['off','Off']]),facUpload()));
+    seg('Activity reminders (15 minutes before)','facRemind',[['hi','Main events'],['all','Every activity'],['off','Off']]),seg('Morning “How are you feeling?” check-in','feelOn',[[true,'On'],[false,'Off']]),facUpload()));
   body.append(h('div',{class:'card-box'},fn,fBorn,fZip,fZipO,h('label',{},'Games she can play (tap to turn on or off)'),gamePick(),h('label',{},'🕵️ Whodunit difficulty'),mystPick(),h('label',{},'Stories she enjoys (tap to turn on or off)'),storyPick(),f1,f2,f3,fNar,seg('Text size','size',[['L','Large'],['XL','Extra large']]),seg('Highlight cards that can be played','help',[[true,'On'],[false,'Off']]),seg('Sounds','sound',[[true,'On'],[false,'Off']]),seg('Games start automatically (she doesn\'t pick)','autoplay',[[true,'On'],[false,'Off']]),seg('Read questions and news out loud','speak',[[true,'On'],[false,'Off']]),h('div',{class:'field'},h('button',{class:'btn alt',onclick:voicePick},'🗣️ Choose the reading voice')),seg('Meal reminders 30 minutes before breakfast (8:00), lunch (11:30) and dinner (5:00)','mealsOn',[[true,'On'],[false,'Off']]),seg('Ask if she showered (every other day once she says yes)','showerOn',[[true,'On'],[false,'Off']]),seg('Phone call reminders','callsOn',[[true,'On'],[false,'Off']]),seg('Call reminders per day','callsPerDay',[[1,'Once (afternoon)'],[2,'Twice (morning & afternoon)']]),h('div',{class:'field'},h('button',{class:'btn alt',onclick:rateGames},'⭐ Rate her games (1–5)')),h('div',{class:'field'},h('button',{class:'btn alt',onclick:callSetup},'📞 People to call (up to 10)')),seg('Oxygen check 30 minutes after she opens the app, then every 3 hours','o2On',[[true,'On'],[false,'Off']]),seg('Remind her to put on oxygen if below','o2Min',[[88,'88'],[90,'90'],[92,'92'],[94,'94'],[95,'95']]),seg('Story time (reads her a short story)','storyOn',[[true,'On'],[false,'Off']]),seg('Mystery break (she solves a short whodunit)','mystOn',[[true,'On'],[false,'Off']]),seg('Movie Night needs a ticket (500 points)','movieFree',[[false,'Yes'],[true,'No, movies are free']]),seg('Laurie’s “tap the picture” game','tapMin',[[0,'Off'],[5,'Every 5 min'],[8,'Every 8 min'],[15,'Every 15 min']]),seg('Laurie asks the question of the day by herself','qotdAuto',[[true,'On'],[false,'Off']]),seg('Laurie’s talking speed','lauSpeed',[[1,'Normal'],[1.12,'A little faster'],[1.25,'Faster']]),(()=>{const st=h('div',{class:'msg small'},'');return h('div',{class:'field'},h('button',{class:'btn alt',onclick:()=>{lvFail=0;st.textContent='Loading Laurie’s voice… (up to 8 seconds)';const tm=setTimeout(()=>{st.textContent='Still waiting… the Wi-Fi may be slow.'},4000);voiceSay(`Hi, ${N()}! It’s me, Laurie. Can you hear me?`,{onstat:r=>{clearTimeout(tm);st.textContent=lauMsg(r)}})}},'🔊 Test Laurie’s voice'),st)})(),h('div',{class:'field'},h('button',{class:'btn alt',onclick:report},'📊 Activity report')),seg('Laurie reminds her of her points','lauPtsMin',[[0,'Off'],[5,'Every 5 min'],[12,'Every 12 min'],[20,'Every 20 min'],[30,'Every 30 min']]),seg('Sing-along break (carols & hymns)','singOn',[[true,'On'],[false,'Off']]),seg('Sing-along: go on to the next song by itself','singAuto',[[true,'On'],[false,'Off']]),h('div',{class:'field'},h('button',{class:'btn alt',onclick:showSetup},'📺 Her TV shows & Movie Night')),seg('Positive sayings & Bible verses','inspOn',[[true,'On'],[false,'Off']]),seg('Which kind','inspMix',[['both','Both'],['s','Sayings only'],['v','Bible verses only']]),h('div',{class:'field'},h('button',{class:'btn alt',onclick:inspFavs},'❤️ Her favorite sayings')),seg('Water reminder every 20 minutes of play','water',[[true,'On'],[false,'Off']]),seg('Pop-up breaks while playing (questions, stretch, news, sayings, stories)','breaks',[[true,'On'],[false,'Off']]),seg('Minutes of play between breaks','breakMin',[[3,'3'],[4,'4'],[5,'5'],[6,'6']]),h('div',{class:'field'},h('label',{},'For family'),h('button',{class:'btn alt',onclick:pickQuestions},'❓ Choose her trivia questions (Y / N)'),h('div',{style:'height:10px'}),h('button',{class:'btn alt',onclick:famEditor},'👪 Add family questions'),h('div',{style:'height:10px'}),h('button',{class:'btn alt',onclick:report},'📊 Activity report')),
    h('div',{class:'row',style:'margin-top:16px'},h('button',{class:'btn good',onclick:()=>{S.name=iN.value.trim()||S.name;S.others=[i1.value,i2.value,i3.value].map(x=>x.trim());if(typeof iNar!=='undefined')S.narrator=iNar.value.trim();if(typeof iBorn!=='undefined'){const y=parseInt(iBorn.value);if(y>1900&&y<2010)S.born=y}saveS();home()}},'Save'))))}
 
@@ -2691,6 +2694,68 @@ function facCheck(){if(!S.facility||S.facRemind==='off'||Date.now()<quietUntil||
       sayParts(`${N()}, something fun is starting soon!`,`${e.n.replace(/\s*\(.*\)$/,'')}, at ${t12(e.t)}.`,`Would you like to go?`);
       modal(`🗓️ ${e.n} at ${t12(e.t)}`,`It starts in about ${t-m} minutes at ${facShort()}. Your game will be right here when you get back.`,[['👍 I’m going!',()=>{stopSay();say('Have fun!')},'good'],['Not today',()=>stopSay(),'alt']],h('div',{style:'font-size:4rem'},'🎉'));return}}}
 setInterval(facCheck,30000);setTimeout(facCheck,6000);
+/* ---------- how are you feeling, appointments, voice notes for the family ---------- */
+const ME_BASE=LV_SITE?'':'https://elderlinkdaily.com';
+const meQ=()=>`h=${encodeURIComponent(store.get('household',''))}&hk=${encodeURIComponent(store.get('hhKey',''))}`;
+const FEEL=[[1,'😄','Great'],[2,'🙂','Good'],[3,'😐','Okay'],[4,'😟','Not so good']];
+const FEEL_TAGS=[['tired','😴','Tired'],['pain','🤕','Something hurts'],['dizzy','😵‍💫','Dizzy'],['breath','😮‍💨','Short of breath'],['sleep','🛌','Didn’t sleep well'],['stomach','🤢','Upset stomach'],['lonely','😔','Lonely'],['sad','😢','Sad']];
+function feelCheck(force){if(!force&&(S.feelOn===false||store.get('feelDay','')===today()||new Date().getHours()<7||inGame||Date.now()<quietUntil||document.querySelector('.ov,.exlayer,.splash')))return;
+  const L=h('div',{class:'exlayer memx'}),box=h('div',{class:'mem-in'});L.append(box);document.body.append(L);let mood=0;const tags=new Set();
+  const btn=(ic,t,on,fn)=>h('button',{class:'feelb'+(on?' on':''),onclick:()=>{beep('tap');fn()}},h('span',{class:'fic'},ic),h('span',{},t));
+  const s1=()=>{box.innerHTML='';box.append(h('div',{class:'ptitle'},`How are you feeling today, ${N()}?`),h('div',{class:'feelrow'},FEEL.map(([v,ic,t])=>btn(ic,t,false,()=>{mood=v;stopSay();v>=3?s2():done()}))),
+      h('button',{class:'btn alt',style:'margin-top:16px',onclick:()=>{stopSay();store.set('feelDay',today());L.remove()}},'Ask me later'));sayParts(`How are you feeling today, ${N()}?`)};
+  const s2=()=>{box.innerHTML='';const g=h('div',{class:'feelrow sm'});const draw=()=>{g.innerHTML='';FEEL_TAGS.forEach(([k,ic,t])=>g.append(btn(ic,t,tags.has(k),()=>{tags.has(k)?tags.delete(k):tags.add(k);draw()})))};draw();
+    box.append(h('div',{class:'ptitle'},'I’m sorry. Tap anything that fits.'),g,h('button',{class:'btn good',style:'margin-top:16px;min-height:66px;font-size:1.3rem;padding:10px 36px',onclick:()=>{stopSay();done()}},'✔ That’s all'));sayParts('I’m sorry to hear that.','Tap anything that fits.')};
+  const done=()=>{store.set('feelDay',today());const[all,d]=stat();d.feel=mood;d.feelTags=[...tags];store.set('stats',all);statDirty=true;
+    const bad=mood>=4||['pain','dizzy','breath'].some(t=>tags.has(t));
+    if(LV_SITE)fetch(`${ME_BASE}/me-feel?${meQ()}`,{method:'POST',body:JSON.stringify({mood,tags:[...tags],name:N()})}).catch(()=>{});
+    const line=mood<=2?`Wonderful! I’m so glad, ${N()}.`:bad?`Thank you for telling me, ${N()}. I’ll let your family know, so they can check on you.`:`Thank you for telling me, ${N()}. Let’s take it easy today.`;
+    box.innerHTML='';box.append(...[h('div',{style:'font-size:5rem'},mood<=2?'😊':'💛'),h('div',{class:'ptitle'},line),
+      bad&&LV_SITE?h('button',{class:'btn alt',style:'margin-top:10px;min-height:60px;font-size:1.2rem',onclick:()=>{L.remove();memoRec({why:'How I’m feeling'})}},'🎙️ Tell my family more'):null,
+      h('button',{class:'btn good',style:'margin-top:14px;min-height:66px;font-size:1.3rem;padding:10px 36px',onclick:()=>{stopSay();L.remove()}},'✔ OK')].filter(Boolean));
+    sayParts(line)};
+  s1()}
+let APPTS=store.get('appts',[]);
+function apptPull(){if(!LV_SITE)return;fetch(`${ME_BASE}/me-appt?${meQ()}`,{cache:'no-store'}).then(r=>r.json()).then(a=>{if(Array.isArray(a)){APPTS=a;store.set('appts',a)}}).catch(()=>{})}
+setTimeout(apptPull,4000);setInterval(apptPull,30*60e3);addEventListener('visibilitychange',()=>{if(!document.hidden)apptPull()});
+const isoDay=o=>{const t=new Date(Date.now()+(o||0)*864e5);return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')};
+const apptsOn=d=>APPTS.filter(a=>a.d===d).sort((a,b)=>(a.t||'').localeCompare(b.t||''));
+const apptWhat=a=>`${a.title}${a.t?' at '+t12(a.t):''}`;
+function apptLine(){const t=apptsOn(isoDay(0)),tm=apptsOn(isoDay(1));if(!t.length&&!tm.length)return null;
+  return h('div',{class:'apptl'},...t.map(a=>h('div',{},`🩺 Today: ${apptWhat(a)}${a.ride?` · ${a.ride} is driving`:''}`)),...tm.map(a=>h('div',{class:'tm'},`🩺 Tomorrow: ${apptWhat(a)}`)))}
+function apptCheck(){if(!APPTS.length||Date.now()<quietUntil||inGame||document.querySelector('.ov,.exlayer,.splash'))return;const now=new Date(),m=now.getHours()*60+now.getMinutes(),hr=now.getHours();
+  for(const a of apptsOn(isoDay(0))){const t=a.t?(+a.t.slice(0,2))*60+(+a.t.slice(3,5)):null,k='ap_'+a.id+'_';
+    if(t!=null&&m>=t-75&&m<t-5&&!store.get(k+'soon')){store.set(k+'soon',1);store.set(k+'am',1);return apptPop(a,'soon',t-m)}
+    if(hr>=8&&hr<20&&(t==null||m<t-75)&&!store.get(k+'am')){store.set(k+'am',1);return apptPop(a,'am')}
+    if(t!=null&&m>=t+150&&hr<21&&!store.get(k+'after')){store.set(k+'after',1);return apptAfter(a)}}
+  if(hr>=16&&hr<21)for(const a of apptsOn(isoDay(1))){const k='ap_'+a.id+'_eve';if(!store.get(k)){store.set(k,1);return apptPop(a,'eve')}}}
+setInterval(apptCheck,60000);setTimeout(apptCheck,20000);
+function apptPop(a,when,mins){beep('good');statAdd('appt');
+  const head=when==='eve'?'Tomorrow you have an appointment.':when==='soon'?'Your appointment is coming up soon.':'You have an appointment today.';
+  const what=`${a.title}${a.t?', at '+t12(a.t):''}${a.where?', at '+a.where:''}.`,ride=a.ride?`${a.ride} is taking you.`:'';
+  sayParts(`${N()}, ${head.charAt(0).toLowerCase()+head.slice(1)}`,what,ride,a.note||'');
+  const txt=[what,ride,a.note,when==='soon'&&mins?`That’s in about ${mins} minutes.`:''].filter(Boolean).join(' ');
+  modal(`🩺 ${head}`,txt,[['👍 Got it',()=>stopSay(),'good']].concat(LV_SITE&&when!=='soon'?[['🎙️ Questions for the doctor',()=>{stopSay();memoRec({why:'Questions for '+a.title,prompt:'What would you like to ask? I’ll save it for your family, so they can help you remember.'})},'alt']]:[]),h('div',{style:'font-size:4rem'},'🩺'))}
+function apptAfter(a){if(!LV_SITE)return;beep('good');sayParts(`How did it go at ${a.title}, ${N()}?`,'Tell your family what the doctor said, so nobody has to remember it all.');
+  modal(`💬 How did it go at ${a.title}?`,'Tell your family what the doctor said, so nobody has to remember it all.',[['🎙️ Tell my family',()=>{stopSay();memoRec({why:'After '+a.title})},'good'],['Maybe later',()=>stopSay(),'alt']],h('div',{style:'font-size:4rem'},'🩺'))}
+function memoRec(o){o=o||{};if(!LV_SITE)return;stopSay();const L=h('div',{class:'exlayer memx'}),box=h('div',{class:'mem-in'});L.append(box);document.body.append(L);
+  let rec=null,stream=null,chunks=[],blob=null,timer=null,secs=0;const close=()=>{try{stream&&stream.getTracks().forEach(t=>t.stop())}catch(e){}clearInterval(timer);stopSay();L.remove()};
+  const msg=h('div',{class:'msg',style:'min-height:1.6em;font-size:1.3rem'});
+  const big=(t,cls,fn)=>h('button',{class:'btn '+(cls||''),style:'min-height:76px;font-size:1.5rem;padding:10px 34px;margin:6px',onclick:fn},t);
+  const start=async()=>{try{stream=stream||await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})}catch(e){msg.textContent='Please tap Allow so I can hear you.';return}
+    const type=MediaRecorder.isTypeSupported('audio/mp4')?'audio/mp4':MediaRecorder.isTypeSupported('audio/webm')?'audio/webm':'';chunks=[];rec=new MediaRecorder(stream,type?{mimeType:type}:{});
+    rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};rec.onstop=()=>{clearInterval(timer);blob=new Blob(chunks,{type:(rec.mimeType||type||'audio/mp4')});review()};
+    rec.start();secs=0;draw('rec');timer=setInterval(()=>{secs++;msg.textContent=`🔴 Listening… ${secs} seconds`;if(secs>=120)rec.stop()},1000)};
+  const send=async()=>{msg.textContent='Sending…';try{const r=await fetch(`${ME_BASE}/me-memo?${meQ()}&why=${encodeURIComponent(o.why||'')}`,{method:'POST',headers:{'Content-Type':blob.type.split(';')[0]},body:blob}).then(r=>r.json());
+      if(!r.ok)throw 0;statAdd('memo');box.innerHTML='';box.append(h('div',{style:'font-size:5rem'},'💌'),h('div',{class:'ptitle'},'Sent! Your family will hear it.'),big('✔ OK','good',close));sayParts('I sent it to your family!');setTimeout(()=>{if(L.isConnected)close()},9000)}
+    catch(e){msg.textContent='That didn’t send. Check the internet and try again.'}};
+  const review=()=>{draw('review');msg.textContent=''};
+  const draw=st=>{box.innerHTML='';box.append(...[h('div',{style:'font-size:4.5rem'},'🎙️'),h('div',{class:'ptitle'},st==='rec'?'I’m listening. Tap Stop when you’re done.':st==='review'?'Here it is. Send it to your family?':`Tell your family, ${N()}`),
+      st==='idle'?h('p',{style:'font-size:1.3rem'},o.prompt||'Tap the button and talk. Tell them anything you want them to know.'):null,msg,
+      h('div',{class:'row',style:'justify-content:center;flex-wrap:wrap'},...(st==='rec'?[big('⏹ Stop','good',()=>rec&&rec.state==='recording'&&rec.stop())]:st==='review'?[big('▶ Listen','alt',()=>{const a=new Audio(URL.createObjectURL(blob));a.play()}),big('↺ Again','alt',start),big('💌 Send it','good',send)]:[big('🔴 Start talking','good',start)])),
+      h('button',{class:'btn alt',style:'margin-top:14px',onclick:close},'✖ Never mind')].filter(Boolean))};
+  draw('idle');sayParts(`Tell your family, ${N()}.`,o.prompt||'Tap the button and talk.')}
+
 function facPicker(onPick,opts){opts=opts||{};const box=h('div',{class:'facpick'},h('div',{class:'msg small'},'Loading…'));
   fetch(`${FAC_BASE}/fac-list`,{cache:'no-store'}).then(r=>r.json()).then(list=>{box.innerHTML='';
     const items=list.map(f=>[f.id,f.name+(f.city?', '+f.city:'')]).concat([['','At home / somewhere else']]);

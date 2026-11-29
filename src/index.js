@@ -367,14 +367,14 @@ async function famInfo(env, hh) {
   const c = (r && r.cfg) || {};
   return { name: (r && r.name) || 'Mama C', f: c.facility || (hh === 'main' ? 'the-gardens-of-cuyahoga-falls' : ''), fname: c.facName || (hh === 'main' ? 'The Gardens' : 'her community') };
 }
-function smsBody(info, days, who) {
-  const [y, t, tm] = days, parts = [`Elder Link Daily: ${info.name}'s day at ${info.fname}.`];
+function smsBody(info, days, who, extra) {
+  const [y, t, tm] = days, parts = [`Elder Link Daily: ${info.name}'s day${info.f ? ' at ' + info.fname : ''}.`].concat(extra || []);
   const ev = d => (d.special.length ? d.special : d.events.slice(0, 3)).map(e => `${e.t ? t12(e.t) + ' ' : ''}${e.n}`).join('; ');
   if (t.events.length) parts.push(`TODAY: ${ev(t)}.`);
   if (t.bdays.length) parts.push(`Birthday today: ${t.bdays.join(', ')}.`);
   if (tm.special.length) parts.push(`TOMORROW: ${ev(tm)}.`);
   if (y.special.length) parts.push(`Ask her about yesterday's ${y.special[0].n.replace(/\s*\(.*\)$/, '').replace(/:.*$/, '')}!`);
-  if (!t.events.length && !tm.special.length && !y.special.length) return null;
+  if (!t.events.length && !tm.special.length && !y.special.length && !(extra && extra.length)) return null;
   return parts.join(' ').slice(0, 560) + ' Reply STOP to opt out, HELP for help.';
 }
 async function sendSms(env, to, body) {
@@ -408,8 +408,16 @@ async function dailyTexts(env) {
   const subs = await env.VOICE.list({ prefix: 'fsub:' });
   for (const k of subs.keys) {
     const hh = k.name.slice(5); const list = (await env.VOICE.get(k.name, 'json')) || []; if (!list.length) continue;
-    const info = await famInfo(env, hh); if (!info.f) continue;
-    const days = await facDays(env, info.f, etDay(-1), 3); const body = smsBody(info, days);
+    const info = await famInfo(env, hh); const E = { special: [], events: [], bdays: [] };
+    const days = info.f ? await facDays(env, info.f, etDay(-1), 3) : [E, E, E];
+    const ap = await apptsFor(env, hh, true), extra = [];
+    const aStr = a => `${a.title}${a.t ? ' at ' + t12(a.t) : ''}${a.ride ? ' (' + a.ride + ' driving)' : ''}`;
+    const at = ap.filter(a => a.d === etDay(0)), atm = ap.filter(a => a.d === etDay(1));
+    if (at.length) extra.push(`APPOINTMENT TODAY: ${at.map(aStr).join('; ')}.`);
+    if (atm.length) extra.push(`Appointment tomorrow: ${atm.map(aStr).join('; ')}.`);
+    const fl = ((await env.VOICE.get('feel:' + hh, 'json')) || []).find(x => x.day === etDay(-1));
+    if (fl) extra.push(`Yesterday she said she felt ${(FEEL_W[fl.mood] || '').replace(/^\S+ /, '').toLowerCase()}${fl.tags && fl.tags.length ? ' (' + fl.tags.map(t => TAG_W[t]).join(', ') + ')' : ''}.`);
+    const body = smsBody(info, days, null, extra);
     if (!body) continue;
     for (const p of list) await sendSms(env, p.phone, body);
   }
@@ -423,6 +431,7 @@ async function famRoute(request, env, url) {
     return J(m);
   }
   if (!hh) return J({ ok: false }, 403);
+  { const hr = await famHealthRoute(request, env, url, hh); if (hr) return hr; }
   if (p === '/fam-msg' && request.method === 'POST') {
     const b = JSON.parse(await request.text());
     if (b.del) { const m = ((await env.VOICE.get('fmsg:' + hh, 'json')) || []).filter(x => x.id !== b.del); await env.VOICE.put('fmsg:' + hh, JSON.stringify(m)); return J({ ok: true }); }
@@ -455,6 +464,13 @@ async function famRoute(request, env, url) {
       }
       for (const b of d.bdays) L.push('BEGIN:VEVENT', `UID:${ds}-bday-${b.replace(/\W/g, '')}@elderlinkdaily.com`, 'DTSTAMP:' + new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z', `DTSTART;VALUE=DATE:${ds}`, `SUMMARY:${ie('🎂 ' + b + ' (a friend at ' + info.fname + ')')}`, 'TRANSP:TRANSPARENT', 'END:VEVENT');
     }
+    for (const a of await apptsFor(env, hh)) {
+      if (a.src === 'cal') continue; const ds = a.d.replace(/-/g, ''), st = 'DTSTAMP:' + new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
+      L.push('BEGIN:VEVENT', `UID:appt-${a.id}@elderlinkdaily.com`, st);
+      if (a.t) { const [h, m] = a.t.split(':'); const eh = String(Math.min(23, +h + 1)).padStart(2, '0'); L.push(`DTSTART;TZID=America/New_York:${ds}T${h}${m}00`, `DTEND;TZID=America/New_York:${ds}T${eh}${m}00`); }
+      else { const nx = new Date(new Date(a.d + 'T12:00:00').getTime() + 864e5).toISOString().slice(0, 10).replace(/-/g, ''); L.push(`DTSTART;VALUE=DATE:${ds}`, `DTEND;VALUE=DATE:${nx}`); }
+      L.push(`SUMMARY:${ie('🩺 ' + info.name + ': ' + a.title)}`, `DESCRIPTION:${ie([a.where && 'At ' + a.where, a.ride && a.ride + ' is driving', a.note].filter(Boolean).join('. '))}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${ie(info.name + ': ' + a.title)}`, a.t ? 'TRIGGER:-PT2H' : 'TRIGGER;RELATED=START:-PT15H', 'END:VALARM', 'END:VEVENT');
+    }
     L.push('END:VCALENDAR');
     return new Response(L.join('\r\n'), { headers: { 'Content-Type': 'text/calendar; charset=utf-8', 'Cache-Control': 'no-cache' } });
   }
@@ -485,7 +501,7 @@ async function rkFamily(env, hh, first) {
   </script></section>`;
 }
 async function familyTop(env, hh, url) {
-  const info = await famInfo(env, hh); if (!info.f) return '';
+  const info = await famInfo(env, hh); if (!info.f) return familyHealth(env, hh, url, info.name);
   const days = await facDays(env, info.f, etDay(-1), 9); const [y, ...ahead] = days;
   const subs = (await env.VOICE.get('fsub:' + hh, 'json')) || [];
   const tf = await env.VOICE.get('tfstat', 'json'); const tfLine = !tf ? '' : tf.status === 'TWILIO_APPROVED' ? '<p class="u">✅ Texting is on.</p>' : tf.status === 'TWILIO_REJECTED' ? `<p class="note">⚠️ The phone company didn’t approve texting yet${tf.why ? ': ' + esc(tf.why) : ''}. Calendar reminders below still work.</p>` : `<p class="note">⏳ Texting is waiting for phone-company approval (checked ${new Date(tf.checked).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/New_York' })}). Sign up now and texts start as soon as it’s approved.</p>`;
@@ -515,6 +531,7 @@ async function familyTop(env, hh, url) {
     const text=prompt('Message for ${esc(first)} (Laurie will read it to her):',"Don't forget "+b.dataset.t+' '+b.dataset.w+'! Love you.');if(!text)return;const r=await post('/fam-msg',{from,text});b.textContent=r.ok?'✔ Sent':'Try again'}
   async function note(){const from=localStorage.getItem('famFrom')||prompt('Your name:');if(!from)return;localStorage.setItem('famFrom',from);const text=document.getElementById('nt').value.trim();if(!text)return;const r=await post('/fam-msg',{from,text});document.getElementById('nm').textContent=r.ok?'✔ Sent. It will pop up on her iPad within 10 minutes.':'Try again';if(r.ok)nt.value=''}
   </script>
+  ${await familyHealth(env, hh, url, first)}
   ${await rkFamily(env, hh, first)}
   <section class="top" id="vcsec"><h2>📹 Video call ${esc(first)}</h2><div id="vcin"></div><p class="u">Her iPad will ring, and Laurie tells her who’s calling.</p><button onclick="vcall()">📹 Call ${esc(first)} now</button></section>
   <script>
@@ -614,6 +631,7 @@ export default {
     if (url.pathname === '/report' && request.method === 'POST') return saveReport(request, env);
     if (url.pathname === '/family') return familyPage(env, url);
     if (url.pathname.startsWith('/fam-')) return famRoute(request, env, url);
+    if (url.pathname.startsWith('/me-')) return meRoute(request, env, url);
     if (url.pathname.startsWith('/vc/')) return vcRoute(request, env, url, { textByName, famAuth });
     if (url.pathname.startsWith('/rkapi/')) return rkRoute(request, env, url);
     if (url.pathname === '/tts') {
@@ -637,3 +655,138 @@ export default {
     return new Response(buf.slice(start, end + 1), { status: 206, headers: h });
   }
 };
+
+/* ---------- health check-ins, appointments, voice notes ---------- */
+async function meAuth(env, url, request) {
+  const hh = (url.searchParams.get('h') || '').replace(/[^a-z0-9]/g, '');
+  if (hh) { const st = await env.VOICE.get('hhk:' + hh); return st && st === await sha(url.searchParams.get('hk') || '') ? hh : null; }
+  const ref = request.headers.get('Referer') || request.headers.get('Origin') || '';
+  return /^https:\/\/(www\.)?elderlinkdaily\.com/.test(ref) ? 'main' : null;
+}
+const etParts = dt => { const f = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(dt); const g = k => (f.find(x => x.type === k) || {}).value; return { d: `${g('year')}-${g('month')}-${g('day')}`, t: `${g('hour')}:${g('minute')}` }; };
+async function icsFetch(u) {
+  u = String(u || '').trim().replace(/^webcal:/i, 'https:');
+  const r = await fetch(u, { headers: { 'User-Agent': 'Mozilla/5.0 ElderLinkDaily' }, cf: { cacheTtl: 0 } }); if (!r.ok) throw new Error('fetch ' + r.status);
+  const txt = (await r.text()).replace(/\r?\n[ \t]/g, '');
+  if (!/BEGIN:VCALENDAR/.test(txt)) throw new Error('not a calendar');
+  const out = [], from = etDay(-1), to = etDay(45);
+  const un = s => (s || '').replace(/^[^:]*:/, '').replace(/\\n/gi, ' ').replace(/\\([,;\\])/g, '$1').trim();
+  for (const blk of txt.split('BEGIN:VEVENT').slice(1)) {
+    const get = n => { const m = blk.match(new RegExp('^' + n + '([;:][^\\r\\n]*)', 'm')); return m ? m[1] : null; };
+    if (/^STATUS:CANCELLED/m.test(blk)) continue;
+    const ds = get('DTSTART'); if (!ds) continue;
+    const val = ds.slice(ds.lastIndexOf(':') + 1).trim(); let d, t = '';
+    if (/^\d{8}$/.test(val)) d = `${val.slice(0, 4)}-${val.slice(4, 6)}-${val.slice(6, 8)}`;
+    else {
+      const m = val.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})/); if (!m) continue;
+      if (/Z$/.test(val)) { const p = etParts(new Date(Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5]))); d = p.d; t = p.t; }
+      else { d = `${m[1]}-${m[2]}-${m[3]}`; t = `${m[4]}:${m[5]}`; }
+    }
+    if (d < from || d > to) continue;
+    const title = un(get('SUMMARY')); if (!title) continue;
+    out.push({ id: 'c' + (await sha(d + t + title)).slice(0, 10), d, t, title: title.slice(0, 80), where: un(get('LOCATION')).split(',')[0].slice(0, 60), ride: '', note: '', src: 'cal' });
+    if (out.length > 80) break;
+  }
+  return out;
+}
+async function apptsFor(env, hh, fresh) {
+  const from = etDay(-1), to = etDay(45);
+  const man = ((await env.VOICE.get('appt:' + hh, 'json')) || []).filter(a => a.d >= from);
+  let cal = []; const cu = await env.VOICE.get('cal:' + hh);
+  if (cu) {
+    const c = await env.VOICE.get('calc:' + hh, 'json');
+    if (c && !fresh && Date.now() - c.at < 3600e3) cal = c.list;
+    else { try { cal = await icsFetch(cu); await env.VOICE.put('calc:' + hh, JSON.stringify({ at: Date.now(), list: cal })); } catch (e) { cal = (c && c.list) || []; } }
+  }
+  return man.concat(cal).filter(a => a.d >= from && a.d <= to).sort((a, b) => (a.d + (a.t || '')).localeCompare(b.d + (b.t || '')));
+}
+const FEEL_W = { 1: '😄 Great', 2: '🙂 Good', 3: '😐 Okay', 4: '😟 Not so good' };
+const TAG_W = { tired: 'tired', pain: 'something hurts', dizzy: 'dizzy', breath: 'short of breath', sleep: 'didn’t sleep well', stomach: 'upset stomach', lonely: 'lonely', sad: 'sad' };
+async function textFamily(env, hh, body, throttleKey, ttl) {
+  if (throttleKey) { if (await env.VOICE.get(throttleKey)) return 0; await env.VOICE.put(throttleKey, '1', { expirationTtl: ttl || 86400 }); }
+  const tf = await env.VOICE.get('tfstat', 'json'); if (!tf || tf.status !== 'TWILIO_APPROVED') return 0;
+  const subs = (await env.VOICE.get('fsub:' + hh, 'json')) || []; let n = 0;
+  for (const p of subs) { const r = await sendSms(env, p.phone, 'Elder Link Daily: ' + body + ' Reply STOP to opt out.'); if (r.ok) n++; }
+  return n;
+}
+async function meRoute(request, env, url) {
+  const hh = await meAuth(env, url, request); if (!hh) return J({ ok: false }, 403);
+  const p = url.pathname;
+  if (p === '/me-appt') return J(await apptsFor(env, hh));
+  if (p === '/me-feel' && request.method === 'POST') {
+    const b = JSON.parse(await request.text()); const mood = Math.max(1, Math.min(4, +b.mood || 0)); if (!mood) return J({ ok: false }, 400);
+    const tags = (Array.isArray(b.tags) ? b.tags : []).filter(t => TAG_W[t]).slice(0, 8), day = etDay(0), name = String(b.name || 'Mom').slice(0, 30);
+    const list = ((await env.VOICE.get('feel:' + hh, 'json')) || []).filter(x => x.day !== day); list.push({ day, at: Date.now(), mood, tags });
+    await env.VOICE.put('feel:' + hh, JSON.stringify(list.slice(-30)));
+    let texted = 0;
+    if (mood >= 4 || tags.some(t => ['pain', 'dizzy', 'breath'].includes(t)))
+      texted = await textFamily(env, hh, `${name} checked in on her iPad and said she's not feeling so good today${tags.length ? ' (' + tags.map(t => TAG_W[t]).join(', ') + ')' : ''}. You might give her a call.`, 'feela:' + hh + ':' + day);
+    return J({ ok: true, texted });
+  }
+  if (p === '/me-memo' && request.method === 'POST') {
+    const buf = await request.arrayBuffer(); if (buf.byteLength < 1500 || buf.byteLength > 6e6) return J({ ok: false, why: 'size' }, 400);
+    const why = String(url.searchParams.get('why') || '').slice(0, 80), type = (request.headers.get('Content-Type') || 'audio/mp4').split(';')[0];
+    await env.VOICE.put('memo:' + hh + ':' + Date.now(), buf, { metadata: { at: Date.now(), why, type }, expirationTtl: 90 * 86400 });
+    const info = await famInfo(env, hh);
+    await textFamily(env, hh, `${info.name} recorded a voice note for the family${why ? ' (' + why + ')' : ''}. Open the Elder Link family page to listen.`, 'memoa:' + hh, 3600);
+    return J({ ok: true });
+  }
+  return J({ ok: false }, 404);
+}
+async function famHealthRoute(request, env, url, hh) {
+  const p = url.pathname;
+  if (p === '/fam-appt' && request.method === 'POST') {
+    const b = JSON.parse(await request.text()); let list = (await env.VOICE.get('appt:' + hh, 'json')) || [];
+    if (b.del) list = list.filter(a => a.id !== b.del);
+    else {
+      const a = b.add || {}; const c = s => String(s || '').trim();
+      if (!c(a.title) || !/^\d{4}-\d{2}-\d{2}$/.test(a.d || '') || (a.t && !/^\d{2}:\d{2}$/.test(a.t))) return J({ ok: false, why: 'Please fill in what it is and the date.' }, 400);
+      list.push({ id: 'm' + Date.now().toString(36), d: a.d, t: a.t || '', title: c(a.title).slice(0, 80), where: c(a.where).slice(0, 60), ride: c(a.ride).slice(0, 30), note: c(a.note).slice(0, 160), src: 'manual', by: c(b.by).slice(0, 30) });
+    }
+    list = list.filter(a => a.d >= etDay(-2)); await env.VOICE.put('appt:' + hh, JSON.stringify(list)); return J({ ok: true });
+  }
+  if (p === '/fam-cal' && request.method === 'POST') {
+    const b = JSON.parse(await request.text()); const u = String(b.url || '').trim();
+    if (!u) { await env.VOICE.delete('cal:' + hh); await env.VOICE.delete('calc:' + hh); return J({ ok: true, removed: true }); }
+    if (!/^(https|webcal):\/\//i.test(u)) return J({ ok: false, why: 'That doesn’t look like a calendar link. It should start with https:// or webcal://' }, 400);
+    try { const l = await icsFetch(u); await env.VOICE.put('cal:' + hh, u); await env.VOICE.put('calc:' + hh, JSON.stringify({ at: Date.now(), list: l })); return J({ ok: true, n: l.length }); }
+    catch (e) { return J({ ok: false, why: 'Couldn’t read that calendar (' + e.message + '). Make sure it’s the private/secret iCal address.' }, 400); }
+  }
+  if (p === '/fam-memo' && request.method === 'GET') {
+    const id = String(url.searchParams.get('id') || '').replace(/\D/g, ''); const r = await env.VOICE.getWithMetadata('memo:' + hh + ':' + id, 'arrayBuffer');
+    if (!r.value) return new Response('gone', { status: 404 });
+    return new Response(r.value, { headers: { 'Content-Type': (r.metadata && r.metadata.type) || 'audio/mp4', 'Cache-Control': 'private, max-age=3600' } });
+  }
+  if (p === '/fam-memo' && request.method === 'POST') { const b = JSON.parse(await request.text()); if (b.del) await env.VOICE.delete('memo:' + hh + ':' + String(b.del).replace(/\D/g, '')); return J({ ok: true }); }
+  return null;
+}
+async function familyHealth(env, hh, url, first) {
+  const q = `h=${hh === 'main' ? '' : hh}&k=${encodeURIComponent(url.searchParams.get('k') || '')}`;
+  const feel = ((await env.VOICE.get('feel:' + hh, 'json')) || []).slice(-7).reverse();
+  const appts = await apptsFor(env, hh); const cu = await env.VOICE.get('cal:' + hh);
+  const ml = await env.VOICE.list({ prefix: 'memo:' + hh + ':' }); const memos = ml.keys.slice(-10).reverse();
+  const dlabel = d => d === etDay(0) ? 'Today' : d === etDay(1) ? 'Tomorrow' : d === etDay(-1) ? 'Yesterday' : niceDay(d);
+  const aLi = a => `<li><span><b>${esc(dlabel(a.d))}${a.t ? ' ' + esc(t12(a.t)) : ''}</b> ${esc(a.title)}${a.where ? ` <span class="u">at ${esc(a.where)}</span>` : ''}${a.ride ? `<br><small class="u">🚗 ${esc(a.ride)} is driving</small>` : ''}${a.note ? `<br><small class="u">📝 ${esc(a.note)}</small>` : ''}${a.src === 'cal' ? '<br><small class="u">📅 from the linked calendar</small>' : ''}</span>${a.src === 'manual' ? `<button class="mini cx" onclick="hDel('${a.id}')">✖</button>` : ''}</li>`;
+  return `<section class="top" id="health"><h2>💛 How ${esc(first)} is feeling</h2>
+  ${feel.length ? `<ul>${feel.map(f => `<li><span><b>${esc(dlabel(f.day))}</b> ${FEEL_W[f.mood] || ''}${f.tags && f.tags.length ? `<br><small class="u">${esc(f.tags.map(t => TAG_W[t]).join(', '))}</small>` : ''}</span></li>`).join('')}</ul>` : `<p class="u">Each morning her iPad asks “How are you feeling today?” Her answers show up here.</p>`}
+  <p class="u">If she says she’s not feeling well, or taps pain, dizzy or short of breath, everyone signed up for texts gets a text right away.</p>
+  ${memos.length ? `<h2 style="margin-top:14px">🎙️ Voice notes from ${esc(first)}</h2><ul>${memos.map(k => { const id = k.name.split(':').pop(), m = k.metadata || {}; return `<li style="flex-wrap:wrap"><span><b>${esc(new Date(m.at || +id).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' }))}</b>${m.why ? ' · ' + esc(m.why) : ''}</span><audio controls preload="none" style="width:100%;margin-top:6px" src="/fam-memo?${q}&id=${id}"></audio><button class="mini cx" onclick="hMemoDel('${id}')">✖ Delete</button></li>`; }).join('')}</ul>` : ''}
+  </section>
+  <section class="top"><h2>🩺 ${esc(first)}’s appointments</h2>
+  ${appts.length ? `<ul>${appts.map(aLi).join('')}</ul>` : '<p class="u">No appointments yet.</p>'}
+  <p class="u">Her iPad reminds her the evening before, that morning, and about an hour before. Afterward it asks how it went and lets her record a voice note for the family.</p>
+  <h3>Add an appointment</h3>
+  <div class="f"><input id="aT" placeholder="What (e.g. Dr. Patel, eye doctor)"><input id="aD" type="date"><input id="aH" type="time"><input id="aW" placeholder="Where (optional)"><input id="aR" placeholder="Who’s driving (optional)"><input id="aN" placeholder="Note for her (optional)"><button onclick="hAdd()">➕ Add</button></div><p id="aM" class="u"></p>
+  <h3>Or link a calendar that already has them</h3>
+  <p class="u">${cu ? '✅ A calendar is linked. ' : ''}Paste the <b>private iCal link</b>. <b>Google Calendar</b> (on a computer): Settings › click the calendar › “Secret address in iCal format”. <b>Apple/iCloud</b>: in the Calendar app, tap ⓘ next to the calendar › turn on “Public Calendar” › Share Link. Events for the next 6 weeks show up on her iPad (checked every hour).</p>
+  <div class="f"><input id="cU" placeholder="https://calendar.google.com/calendar/ical/…/basic.ics" value=""><button onclick="hCal()">🔗 Link calendar</button>${cu ? '<button class="cx2" onclick="hCal(1)">✖ Unlink</button>' : ''}</div><p id="cM" class="u"></p>
+  </section>
+  <script>const HQ=${JSON.stringify(q)};
+  async function hPost(p,b){const r=await fetch(p+'?'+HQ,{method:'POST',body:JSON.stringify(b)});return r.json()}
+  aD.value=new Date().toLocaleDateString('en-CA');
+  async function hAdd(){aM.textContent='Saving…';const r=await hPost('/fam-appt',{by:localStorage.getItem('famFrom')||'',add:{title:aT.value,d:aD.value,t:aH.value,where:aW.value,ride:aR.value,note:aN.value}});aM.textContent=r.ok?'✔ Added. It shows on her iPad within 30 minutes.':(r.why||'Try again');if(r.ok)setTimeout(()=>location.reload(),1200)}
+  async function hDel(id){if(!confirm('Remove this appointment?'))return;await hPost('/fam-appt',{del:id});location.reload()}
+  async function hMemoDel(id){if(!confirm('Delete this voice note?'))return;await hPost('/fam-memo',{del:id});location.reload()}
+  async function hCal(off){cM.textContent=off?'Unlinking…':'Checking the calendar…';const r=await hPost('/fam-cal',{url:off?'':cU.value});cM.textContent=r.ok?(r.removed?'✔ Unlinked.':'✔ Linked! Found '+r.n+' upcoming event'+(r.n===1?'':'s')+'.'):(r.why||'Try again');if(r.ok)setTimeout(()=>location.reload(),1800)}
+  </script>`;
+}
