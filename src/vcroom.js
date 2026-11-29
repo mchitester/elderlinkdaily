@@ -57,20 +57,23 @@ export async function vcRoute(request, env, url, helpers) {
   if (p === '/vc/ice') return J({ iceServers: await iceServers(env) });
   if (p === '/vc/count') { const room = (url.searchParams.get('room') || '').replace(/[^a-z0-9-]/gi, ''); return env.VC.get(env.VC.idFromName(room)).fetch('https://vc/count'); }
   const hh = ((url.searchParams.get('h') || 'main').replace(/[^a-z0-9]/g, '')) || 'main';
+  const dir = url.searchParams.get('dir') === 'out' ? 'out' : 'in';
   if (p === '/vc/ring' && request.method === 'GET') {
-    const r = await env.VOICE.get('vcring:' + hh, 'json');
+    const r = await env.VOICE.get('vcring:' + hh + ':' + dir, 'json');
     return J(r && Date.now() - r.at < 120e3 ? r : null);
   }
   if (p === '/vc/ring' && request.method === 'POST') {
     const b = await request.json().catch(() => ({}));
-    if (b.cancel) { await env.VOICE.delete('vcring:' + hh); return J({ ok: true }); }
+    if (b.cancel) { await env.VOICE.delete('vcring:' + hh + ':in'); await env.VOICE.delete('vcring:' + hh + ':out'); return J({ ok: true }); }
+    const out = !!b.fromApp; /* out = from the senior's iPad to family; in = family calling the senior (family key required) */
+    if (!out && !(helpers && helpers.famAuth && await helpers.famAuth(env, url))) return J({ ok: false, why: 'family link required' }, 403);
     const room = String(b.room || '').replace(/[^a-z0-9-]/gi, '').slice(0, 60), from = String(b.from || '').slice(0, 30);
     if (room.length < 10 || !from) return J({ ok: false }, 400);
     const to = Array.isArray(b.to) ? b.to.map(x => String(x).slice(0, 30)).slice(0, 8) : [];
     const ring = { room, from, to, at: Date.now(), id: Math.random().toString(36).slice(2, 9) };
-    await env.VOICE.put('vcring:' + hh, JSON.stringify(ring), { expirationTtl: 300 });
+    await env.VOICE.put('vcring:' + hh + ':' + (out ? 'out' : 'in'), JSON.stringify(ring), { expirationTtl: 300 });
     let texted = 0;
-    if (helpers && helpers.textByName && to.length) for (const n of to) if (await helpers.textByName(env, hh, n, `${from} is calling you on video! Tap to join: https://elderlinkdaily.com/call/?room=${room}&name=${encodeURIComponent(n)}`)) texted++;
+    if (out && helpers && helpers.textByName && to.length) for (const n of to) if (await helpers.textByName(env, hh, n, `${from} is calling you on video! Tap to join: https://elderlinkdaily.com/call/?room=${room}&name=${encodeURIComponent(n)}`)) texted++;
     return J({ ok: true, texted });
   }
   return J({ ok: false }, 404);

@@ -55,15 +55,55 @@ input{font:inherit;font-size:1.3rem;padding:12px;border-radius:12px;border:2px s
 .hidden{display:none!important}
 .plan{background:#fff7e6;border:2px solid #f0d9a8;border-radius:14px;padding:12px 16px;margin-bottom:8px;font-size:1.15rem}.plan .pt{font-size:1.3rem;margin-bottom:4px}.plan .f{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.plan select{font:inherit;font-size:1.1rem;padding:10px;border-radius:10px;border:2px solid #ccc;flex:1;min-width:140px}.plan .u{color:var(--muted);margin:4px 0}.btn2{display:inline-block;margin-top:6px;color:var(--green);font-weight:700}
 .x{position:fixed;top:10px;right:10px;z-index:9;background:#fff}
+.vbox{position:fixed;z-index:30;background:#1b2238;border-radius:18px;padding:8px;box-shadow:0 6px 20px #0005;top:10px;right:10px;width:310px;color:#fff}
+.inapp .vbox{top:66px}
+.vspot{position:relative;width:100%;aspect-ratio:4/3;background:#2a3352;border-radius:12px;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.vspot video{width:100%;height:100%;object-fit:cover}.vspot.mine video{transform:scaleX(-1)}
+.vcard{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;font-size:1.3rem;font-weight:700;text-align:center;padding:10px}.vcard b{font-size:3.4rem}
+.vnm{position:absolute;left:8px;bottom:8px;background:#000b;border-radius:10px;padding:4px 12px;font-weight:800;font-size:1.15rem}
+.vthumbs{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}.vth{position:relative;width:70px;height:54px;border-radius:9px;overflow:hidden;background:#2a3352;border:2px solid transparent}.vth.on{border-color:#ffd166}
+.vth video{width:100%;height:100%;object-fit:cover}.vth.self video{transform:scaleX(-1)}.vth span{position:absolute;left:3px;bottom:2px;font-size:.7rem;background:#000a;border-radius:5px;padding:0 4px}
+.vctl{display:flex;gap:6px;margin-top:6px}.vctl button{flex:1;min-height:44px;font-size:1rem;padding:6px;border-radius:10px;background:#e8ecf7;color:#1b2238}.vctl button.off{background:#6b7180;color:#fff}
+body.vid .wrap,body.vid .rack,body.vid .btns{margin-right:330px}
+@media(max-aspect-ratio:5/4){.vbox{top:0;left:0;right:0;width:auto;border-radius:0 0 16px 16px;display:grid;grid-template-columns:230px 1fr;gap:8px}.inapp .vbox{top:0;right:110px}.vspot{grid-row:span 2}.vthumbs{margin:0;align-content:flex-start}.vctl{margin:0;align-self:end}
+ body.vid .wrap,body.vid .rack,body.vid .btns{margin-right:auto}body.vid .wrap{padding-top:200px}}
+.vjoin{background:#1b2238;color:#fff;font-weight:800}
 </style></head><body>
 <button class="x hidden" id="closeX" onclick="closeMe()">✕ Close</button>
+<div id="vbox" class="vbox hidden"><div class="vspot" id="vspot"><video id="vspotv" muted playsinline autoplay></video><div class="vcard" id="vcard"></div><div class="vnm" id="vnm"></div></div><div class="vthumbs" id="vthumbs"></div>
+<div class="vctl"><button id="vmic" onclick="VC.setMic(!VC.mic)">🎤</button><button id="vcam" onclick="VC.setCam(!VC.cam)">📷</button><button onclick="vOff()">✖ Video off</button></div></div>
 <div class="wrap" id="app"></div>
 <div class="rackbox hidden" id="rackbox">
   <div class="btns" id="btns"></div>
   <div class="rack" id="rack"></div>
 </div>
+<script src="/vc.js"></script>
 <script>
 /*RULES*/
+let vOnNow=false,vOthers=[];
+function vRoom(){return 'rk-'+CODE.toLowerCase()}
+function vBar(){if(!V||V.me<0||V.status!=='play'||vOnNow)return'';const others=V.seats.some((s,k)=>k!==V.me&&s.kind==='human');if(!others)return'';
+  return `<div style="margin:6px 0"><button class="vjoin" onclick="vOn()">📹 ${vOthers.length?esc(vOthers.join(' and '))+' '+(vOthers.length>1?'are':'is')+' on video. Join!':'Turn on video to see each other'}</button></div>`}
+async function vPeek(){if(!V||vOnNow)return;try{const r=await fetch('/vc/count?room='+vRoom()).then(r=>r.json());const n=(r.names||[]).filter(x=>x!==(V.seats[V.me]||{}).name);if(n.join()!==vOthers.join()){vOthers=n;render()}}catch(e){}}
+setInterval(vPeek,12000);setTimeout(vPeek,2500);
+function vOn(){if(vOnNow||!V||V.me<0)return;vOnNow=true;try{localStorage.setItem('vcAuto_'+CODE,'1')}catch(e){}document.body.classList.add('vid');$('vbox').classList.remove('hidden');
+  VC.start({room:vRoom(),name:V.seats[V.me].name,onChange:vRender,onLocal:vRender});render();if(IN_APP)speak('Video is on. Say hello!')}
+function vOff(){VC.stop();vOnNow=false;try{localStorage.removeItem('vcAuto_'+CODE)}catch(e){}document.body.classList.remove('vid');$('vbox').classList.add('hidden');$('vthumbs').innerHTML='';render()}
+function vRender(){if(!vOnNow||!V)return;const turn=V.seats[V.turn]||{},me=V.seats[V.me]||{},ps=VC.peers;
+  const spotMine=V.turn===V.me,spotPeer=!spotMine&&ps.find(p=>p.name===turn.name),sp=$('vspot'),sv=$('vspotv'),card=$('vcard');
+  sp.classList.toggle('mine',spotMine);
+  const showCard=(html)=>{card.innerHTML=html;card.style.display='flex';sv.style.visibility='hidden'};
+  if(V.status!=='play'){showCard('<b>🀄</b>Good game!')}
+  else if(spotMine){if(VC.local&&VC.cam){card.style.display='none';sv.style.visibility='';VC.attach(sv,VC.local,true)}else showCard('<b>🙂</b>Your turn')}
+  else if(turn.kind==='bot')showCard(`<b>🤖</b>${esc(turn.name)} is playing…`);
+  else if(spotPeer&&spotPeer.cam!==false&&spotPeer.stream.getVideoTracks().length){card.style.display='none';sv.style.visibility='';VC.attach(sv,spotPeer.stream,true)}
+  else showCard(`<b>${esc((turn.name||'?').slice(0,1))}</b>${esc(turn.name||'')}${spotPeer?'':' isn’t on video'}`);
+  $('vnm').textContent=V.status==='play'?(spotMine?'👉 You':'👉 '+(turn.name||'')):'';
+  const T=$('vthumbs'),want=['self'].concat(ps.map(p=>p.id));[...T.children].forEach(c=>{if(!want.includes(c.dataset.id))c.remove()});
+  const th=(id,label,stream,mute,self,on)=>{let d=T.querySelector(`[data-id="${id}"]`);if(!d){d=document.createElement('div');d.className='vth'+(self?' self':'');d.dataset.id=id;d.innerHTML='<video playsinline autoplay></video><span></span>';T.append(d)}
+    d.classList.toggle('on',!!on);d.querySelector('span').textContent=label;if(stream)VC.attach(d.querySelector('video'),stream,mute)};
+  th('self','You',VC.local,true,true,spotMine);ps.forEach(p=>th(p.id,(p.mic===false?'🔇 ':'')+p.name,p.stream,false,false,p.name===turn.name));
+  $('vmic').textContent=VC.mic?'🎤 Mute':'🔇 Unmute';$('vmic').classList.toggle('off',!VC.mic);$('vcam').textContent=VC.cam?'📷 Off':'📷 On';$('vcam').classList.toggle('off',!VC.cam)}
 if(new URLSearchParams(location.search).get('app'))document.documentElement.classList.add('inapp');
 try{new ResizeObserver(()=>{const h=document.getElementById('rackbox').offsetHeight;document.documentElement.style.setProperty('--rackH',h+'px');document.getElementById('app').style.paddingBottom=(h+20)+'px'}).observe(document.getElementById('rackbox'))}catch(e){}
 const P=new URLSearchParams(location.search);
@@ -94,6 +134,7 @@ async function refresh(force){if(busy)return;const v=await api('state');if(v.sam
   if(v.same)return;const was=V;V=v;
   if(work&&(V.turn!==V.me||V.status!=='play'))work=null;
   syncRack();render();
+  if(!was&&V.status==='play'&&V.me>=0&&!vOnNow){try{if(localStorage.getItem('vcAuto_'+CODE))vOn()}catch(e){}}
   if(V.status==='play'&&V.turn===V.me&&lastTurnSpoken!==V.ver&&(!was||was.turn!==V.turn)){lastTurnSpoken=V.ver;const lm=V.log.slice(-1)[0];speak(`Your turn, ${V.seats[V.me].name}!`);try{navigator.vibrate&&navigator.vibrate(200)}catch(e){}}
   if(V.status==='over'&&was&&was.status==='play'&&V.winner===V.me)speak(`You won, ${V.seats[V.me].name}! Wonderful game!`)}
 function syncRack(){const r=myRack();const have=new Set(r);rackOrder=rackOrder.filter(id=>have.has(id));r.forEach(id=>{if(!rackOrder.includes(id))rackOrder.push(id)});if(sortMode)doSort(sortMode,true)}
@@ -101,7 +142,7 @@ function myRack(){if(!V||V.me<0)return[];if(!work)return V.rack.slice();const us
 function doSort(m,quiet){sortMode=m;localStorage.setItem('rk_sort',m);const T=id=>tile(id);rackOrder.sort((a,b)=>{const A=T(a),B=T(b);if(A.j!==B.j)return A.j?1:-1;return m==='color'?(A.c-B.c||A.n-B.n):(A.n-B.n||A.c-B.c)});if(!quiet)render()}
 function myTurn(){return V&&V.status==='play'&&V.turn===V.me}
 function startWork(){if(!work)work=V.table.map(s=>s.slice())}
-function render(){if(!V)return;const me=V.seats[V.me];
+function render(){if(!V)return;setTimeout(vRender,0);const me=V.seats[V.me];
   const turnS=V.seats[V.turn];const lastIds=new Set(V.lastMove&&V.lastMove.played||[]);
   const tbl=work||V.table;const played=new Set(work?work.flat().filter(id=>!V.table.flat().includes(id)):[]);
   let st='',cls='';
@@ -111,7 +152,7 @@ function render(){if(!V)return;const me=V.seats[V.me];
   if(errMsg){st=esc(errMsg);cls='err'}
   $('app').innerHTML=`<h1>🀄 Rummikub <small style="font-size:.9rem;color:var(--muted);font-family:sans-serif">Game ${esc(V.code)} · ${V.pool} tiles left to draw</small></h1>
    <div class="players">${V.seats.map((s,k)=>`<div class="pl${k===V.turn&&V.status==='play'?' turn':''}">${k===V.turn&&V.status==='play'?'👉 ':''}${esc(s.name)}${s.me?' (you)':''} <small>· ${s.count} tiles${s.kind==='bot'?' · computer':!s.joined?' · not joined yet':''}</small></div>`).join('')}</div>
-   ${planBox()}<div class="status ${cls}">${st}</div>
+   ${vBar()}${planBox()}<div class="status ${cls}">${st}</div>
    <div class="log">${V.log.slice(-2).map(l=>esc(l.txt)).join(' &nbsp;·&nbsp; ')}</div>
    <div class="board" id="board"></div>
    ${V.status==='over'?`<div class="panel"><div class="win">${V.winner===V.me?'🎉 You won!':V.winner!=null?'🏆 '+esc(V.seats[V.winner].name)+' won':'Game over'}</div><button class="go" onclick="again()">Play again, same players</button><button onclick="closeMe()">Done</button></div>`:''}

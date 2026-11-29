@@ -515,6 +515,18 @@ async function familyTop(env, hh, url) {
   async function note(){const from=localStorage.getItem('famFrom')||prompt('Your name:');if(!from)return;localStorage.setItem('famFrom',from);const text=document.getElementById('nt').value.trim();if(!text)return;const r=await post('/fam-msg',{from,text});document.getElementById('nm').textContent=r.ok?'✔ Sent. It will pop up on her iPad within 10 minutes.':'Try again';if(r.ok)nt.value=''}
   </script>
   ${await rkFamily(env, hh, first)}
+  <section class="top" id="vcsec"><h2>📹 Video call ${esc(first)}</h2><div id="vcin"></div><p class="u">Her iPad will ring, and Laurie tells her who’s calling.</p><button onclick="vcall()">📹 Call ${esc(first)} now</button></section>
+  <script>
+  const MAMA=${JSON.stringify(first)};
+  function vname(){let n=localStorage.getItem('famFrom');if(!n){n=prompt('Your name, so she knows who’s calling:');if(n)localStorage.setItem('famFrom',n.trim())}return n&&n.trim()}
+  async function vcall(){const n=vname();if(!n)return;const room='call-'+Math.random().toString(36).slice(2,8)+Math.random().toString(36).slice(2,8);
+    const r=await post('/vc/ring',{room,from:n,to:[MAMA]});if(!r.ok){alert('Could not ring her iPad. Please try again.');return}
+    location.href='/call/?room='+room+'&name='+encodeURIComponent(n)+'&to='+encodeURIComponent(MAMA)+'&auto=1&'+Q}
+  async function vpoll(){try{const r=await fetch('/vc/ring?dir=out&'+Q,{cache:'no-store'}).then(r=>r.json());const el=document.getElementById('vcin');const me=(localStorage.getItem('famFrom')||'').toLowerCase().split(' ')[0];
+    if(r&&r.room&&(!r.to.length||!me||r.to.some(x=>x.toLowerCase().split(' ')[0]===me))){el.innerHTML='<div class="note" style="font-size:1.2rem;background:#e3f1e8">📹 <b>'+r.from.replace(/</g,'')+' is calling you!</b><br><a class="btn" href="/call/?room='+r.room+'&name='+encodeURIComponent(localStorage.getItem('famFrom')||'')+'">Join the call</a></div>';if(!window._rang){window._rang=1;try{navigator.vibrate&&navigator.vibrate([300,200,300])}catch(e){}}}
+    else el.innerHTML=''}catch(e){}}
+  vpoll();setInterval(vpoll,8000);
+  </script>
   <section class="top"><h2>💌 Send ${esc(first)} a note</h2><p class="u">It pops up on her iPad and Laurie reads it to her.</p><textarea id="nt" rows="2" placeholder="Thinking of you, Mom!"></textarea><button onclick="note()">Send</button><p id="nm" class="u"></p></section>`;
 }
 
@@ -601,7 +613,7 @@ export default {
     if (url.pathname === '/report' && request.method === 'POST') return saveReport(request, env);
     if (url.pathname === '/family') return familyPage(env, url);
     if (url.pathname.startsWith('/fam-')) return famRoute(request, env, url);
-    if (url.pathname.startsWith('/vc/')) return vcRoute(request, env, url, { textByName });
+    if (url.pathname.startsWith('/vc/')) return vcRoute(request, env, url, { textByName, famAuth });
     if (url.pathname.startsWith('/rkapi/')) return rkRoute(request, env, url);
     if (url.pathname === '/tts') {
       try { return await tts(request, env, url); } catch (e) { return new Response('error', { status: 500 }); }
