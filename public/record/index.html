@@ -26,6 +26,10 @@ h1{font-family:Georgia,serif;font-size:1.6rem;margin:6px 0 2px;text-align:center
 .cam video{width:100%;height:100%;object-fit:cover}.cam video.mirror{transform:scaleX(-1)}
 .cd{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:6rem;font-weight:800;color:#fff;text-shadow:0 4px 20px #0008;pointer-events:none}
 .frametip{text-align:center;font-size:.95rem;color:#5b6475;margin:-4px 0 12px}.cam.live{box-shadow:0 0 0 5px #fff,0 0 0 9px #d33}
+.enc{position:fixed;inset:0;background:#1b2a4acc;display:flex;align-items:center;justify-content:center;padding:20px;z-index:50}
+.enc .box{background:#fffdf8;border-radius:22px;padding:26px 22px;max-width:380px;text-align:center;box-shadow:0 10px 40px #0005;border:3px solid #d9bd78}
+.enc .em{font-size:3.2rem;line-height:1}.enc h2{font-family:Georgia,serif;color:#1b2a4a;margin:10px 0 8px;font-size:1.5rem}.enc p{color:#3b4252;font-size:1.08rem;line-height:1.5;margin:0 0 16px}
+.enc .row{display:flex;gap:10px;justify-content:center}.enc button{font:inherit;font-weight:700;font-size:1.05rem;padding:12px 18px;border-radius:14px;border:2px solid #1b2a4a;background:#1b2a4a;color:#fff}.enc button.alt{background:#fff;color:#1b2a4a}
 </style></head><body><div class="wrap">
 <h1>🎙️ Laurie’s Recording Booth</h1><div class="sub">for Mama C’s Elder Link Daily</div>
 <div class="bar"><i id="prog"></i></div><div class="count"><span id="cnt"></span><span id="donecnt"></span></div>
@@ -66,7 +70,7 @@ async function startRec(){if(busy)return;try{await getStream()}catch(e){$('msg')
   const opts=type?{mimeType:type}:{};if(MODE==='video'){opts.videoBitsPerSecond=900000;opts.audioBitsPerSecond=96000}
   chunks=[];rec=new MediaRecorder(stream,opts);rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
   rec.onstop=()=>{blob=new Blob(chunks,{type:rec.mimeType||type||'audio/mp4'});$('cam').classList.remove('live');$('recBtn').classList.add('hidden');$('after').classList.remove('hidden');$('msg').textContent=MODE==='video'?'Nice! Play it back, repeat, or send.':'Nice! Listen, repeat, or send.'};
-  const go=()=>{busy=false;rec.start();if(MODE==='video')$('cam').classList.add('live');$('recBtn').classList.add('on');$('recBtn').textContent='⏹ Stop';$('msg').textContent=MODE==='video'?'Recording… smile and read the line, then tap Stop.':'Recording… read the line, then tap Stop.'};
+  const go=()=>{busy=false;rec.start();if(MODE==='video')$('cam').classList.add('live');$('recBtn').classList.add('on');$('recBtn').textContent='⏹ Stop';$('msg').textContent=MODE==='video'?['Recording… big smile! Read the line, then tap Stop.','Recording… say it like you’re right there together. Then tap Stop.','Recording… feel it! Then tap Stop.','Recording… use your hands! Then tap Stop.'][Math.floor(Math.random()*4)]:'Recording… read the line, then tap Stop.'};
   if(MODE==='video'){busy=true;$('recBtn').textContent='Get ready…';let n=3;$('cd').textContent=n;const t=setInterval(()=>{n--;if(n>0){$('cd').textContent=n}else{clearInterval(t);$('cd').textContent='';go()}},800)}else go()}
 $('recBtn').onclick=()=>{if(rec&&rec.state==='recording'){rec.stop()}else startRec()};
 $('playBtn').onclick=()=>{if(!blob)return;const u=URL.createObjectURL(blob);if(MODE==='video'){const v=$('pv');v.srcObject=null;v.classList.remove('mirror');v.muted=false;v.src=u;v.currentTime=0;v.play().catch(()=>{});v.onended=()=>reset()}else{audio.src=u;audio.play()}};
@@ -80,11 +84,30 @@ $('sendBtn').onclick=async()=>{if(!blob)return;$('sendBtn').disabled=true;
   if(pk<0.12&&!confirm('That recording is very quiet. Send it anyway? (Tap Cancel, then Repeat, to try again a little closer to the phone.)')){$('sendBtn').disabled=false;return}
   $('msg').textContent='Sending…';
   try{const r=await fetch('/rec?'+AUTH+'&t='+encodeURIComponent(L[i].t),{method:'POST',headers:{'Content-Type':blob.type.split(';')[0]},body:blob});
-    if(!r.ok)throw new Error(await r.text());const n=norm(L[i].t);any.add(n);if(/^video/.test(blob.type))vid.add(n);else vid.delete(n);$('msg').textContent='✔ Saved!';setTimeout(()=>{i++;show()},600)}
+    if(!r.ok)throw new Error(await r.text());const n=norm(L[i].t);any.add(n);if(/^video/.test(blob.type))vid.add(n);else vid.delete(n);$('msg').textContent='✔ Saved!';document.dispatchEvent(new Event('lrb-sent'));setTimeout(()=>{i++;show()},600)}
   catch(e){$('msg').textContent='Couldn’t send ('+e.message+'). Check the internet and tap Send again.'}finally{$('sendBtn').disabled=false}};
 $('prevBtn').onclick=()=>{i--;show()};$('skipBtn').onclick=()=>{i++;show()};
 function jumpFirst(){const f=L.findIndex(x=>!have(x.t));i=f<0?0:f}
 fetch('/rec-list?full=1&'+AUTH).then(r=>{if(r.status===403){document.body.innerHTML='<div class="wrap"><h1>This link isn’t complete.</h1><p class="sub">Please use the full link from the app’s Settings, or the one Marty sent you.</p></div>';throw 0}return r.json()}).then(a=>{
   a.forEach(x=>{if(typeof x==='string'){any.add(norm(x))}else{any.add(norm(x.t));if(x.v)vid.add(norm(x.t))}});jumpFirst();show()}).catch(()=>{});
 modeUI();show();
+// ---- Encouragement for the narrator ----
+const LOVED=(HH?WHO:'')||'Mama C',ME=(HH?NAR:'')||'Laurie';
+const ENC=[
+ ['💛',`${LOVED} is going to love this`,`Every line you record is a little visit with ${LOVED}. All day long, ${LOVED} will hear you and see you.`],
+ ['😊','Don’t forget to smile',`${LOVED} can hear a smile, and now can see it too. Smile big, and let it show in your eyes.`],
+ ['🎭','Feel it!',`Be a little dramatic! Gasp at the surprises, cheer the wins, laugh at the teasing. The more you feel it, the more ${LOVED} will.`],
+ ['🐢','No rush at all',`You don’t have to do these all at once. A few lines today, a few tomorrow. This link remembers right where you left off.`],
+ ['🫶','You’re doing something special',`Most people never get a gift like this. ${LOVED} gets a familiar, loving face every single day. Thank you, ${ME}.`],
+ ['👋','Use your hands',`Wave hello, blow a kiss, give a thumbs up, clap for the wins. Little gestures make it feel like you’re right there.`],
+ ['☕','Take a break whenever',`Tired voice? Go get a cup of coffee. The lines will be right here, and ${LOVED} will love them whenever they arrive.`],
+ ['💐',`Talk to ${LOVED}, not the phone`,`Picture ${LOVED} sitting across from you. Say it the way you would if she were right there. That warmth comes through.`]];
+let encI=+(localStorage.getItem('lrb_enc'+HH)||0),sentNow=0,nextEnc=4+Math.floor(Math.random()*3);
+function encourage(first){const m=first?[ '🌷',`Welcome back, ${ME}!`,`${LOVED} is going to love seeing you. There’s no rush. Do as many or as few as you like today, and remember to smile and let your feelings show.`]:ENC[encI++%ENC.length];
+  localStorage.setItem('lrb_enc'+HH,encI);const o=document.createElement('div');o.className='enc';
+  o.innerHTML=`<div class="box"><div class="em">${m[0]}</div><h2>${m[1]}</h2><p>${m[2]}</p><div class="row"><button id="encGo">${first?'Let’s go!':'Keep going'}</button>${first?'':'<button class="alt" id="encStop">I’ll finish later</button>'}</div></div>`;
+  document.body.append(o);o.querySelector('#encGo').onclick=()=>o.remove();const st=o.querySelector('#encStop');
+  if(st)st.onclick=()=>{o.querySelector('.box').innerHTML=`<div class="em">💛</div><h2>Thank you!</h2><p>Every line you sent is already playing for ${LOVED}. Come back to this same link anytime. It remembers your place.</p><div class="row"><button id="encOk">OK</button></div>`;o.querySelector('#encOk').onclick=()=>o.remove()}}
+const lastVisit=+(localStorage.getItem('lrb_visit'+HH)||0);if(Date.now()-lastVisit>3*3600e3)setTimeout(()=>encourage(true),700);localStorage.setItem('lrb_visit'+HH,Date.now());
+document.addEventListener('lrb-sent',()=>{sentNow++;if(sentNow>=nextEnc){sentNow=0;nextEnc=5+Math.floor(Math.random()*4);setTimeout(()=>encourage(false),700)}});
 </script></body></html>
