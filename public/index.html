@@ -605,7 +605,7 @@ const GAMES=[
  {t:'Left Right Center',d:'Roll the dice and pass the chips',ic:'🎲',fn:()=>lrc()},
  {t:'Whodunit',d:'Listen to the clues and solve the case',ic:'🕵️',fn:()=>whodunit()},
 ];
-const APP_VERSION='10.3',APP_DATE='November 27, 2026';
+const APP_VERSION='10.4',APP_DATE='November 27, 2026';
 let homeTab='today';
 function home(tab){if(typeof tab==='string')homeTab=tab;stopTimers();inGame=false;document.querySelectorAll('.ov').forEach(o=>o.remove());if(!S.name.trim())return welcome();app.innerHTML='';
   const hr=new Date().getHours();const g=hr<12?'Good morning':hr<17?'Good afternoon':'Good evening';
@@ -1451,13 +1451,13 @@ function rkOpen(code){stopSay();inGame=true;const L=h('div',{class:'exlayer',sty
 function rkNew(seats){const body={hh:rkHH(),seats,claim:0,mamaTok:rkTok()};
   fetch('/rkapi/new',{method:'POST',body:JSON.stringify(body)}).then(r=>r.json()).then(r=>{if(!r.ok){modal('Hmm…',r.why||'Could not start the game. Check the internet and try again.',[['OK',()=>{},'good']]);return}rkOpen(r.code)}).catch(()=>modal('No internet?','Rummikub needs the internet to play. You can play the practice game instead.',[['Practice game',rummikub,'good'],['Back',()=>{},'alt']]))}
 function rkLobby(){const body=frame('Rummikub');const box=h('div',{style:'max-width:760px;margin:0 auto'});body.append(box);
-  const fam=isDoris()?SONS.slice():[];const comp=(S.others&&S.others[0])||'Ruby';
+  const fam=isDoris()?SONS.slice():[];const comp=(S.others&&S.others[0])||'Ruby';const picked=new Set();
   const draw=()=>{box.innerHTML='';const live=rkGames.filter(g=>g.status==='play');
     if(live.length){box.append(h('div',{class:'ptitle',style:'font-size:1.5rem'},'Your games'));
       live.forEach(g=>box.append(h('button',{class:'btn '+(g.turn===g.mama?'good':''),style:'display:block;width:100%;min-height:70px;font-size:1.3rem;margin:8px 0;text-align:left;padding:10px 20px',onclick:()=>rkOpen(g.code)},
         `🀄 With ${rkOthers(g)}`,h('div',{style:'font-size:1rem;font-weight:500;margin-top:4px'},g.turn===g.mama?'👉 Your turn!':`Waiting for ${g.turnName}…`))))}
     box.append(h('div',{class:'ptitle',style:'font-size:1.5rem;margin-top:16px'},'Start a new game'));
-    const picked=new Set();const chips=h('div',{style:'display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:8px 0'});
+    const chips=h('div',{style:'display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:8px 0'});
     const drawChips=()=>{chips.innerHTML='';fam.concat(['🤖 '+comp]).forEach(n=>{const on=picked.has(n);chips.append(h('button',{style:`min-height:60px;padding:0 20px;border-radius:14px;font-size:1.25rem;font-weight:700;border:3px solid ${on?'#2f6b4f':'#c9bfae'};background:${on?'#e3f1e8':'#fff'}`,onclick:()=>{on?picked.delete(n):picked.size<3&&picked.add(n);beep('tap');drawChips()}},(on?'☑ ':'☐ ')+n))});
       go.disabled=!picked.size};
     const go=h('button',{class:'btn good',style:'min-height:72px;font-size:1.4rem;padding:0 34px;margin-top:6px',onclick:()=>{const seats=[{name:N(),kind:'human',mama:true}];[...picked].forEach(n=>seats.push(n.startsWith('🤖')?{name:comp,kind:'bot'}:{name:n,kind:'human'}));beep('good');rkNew(seats)}},'▶ Start the game');
