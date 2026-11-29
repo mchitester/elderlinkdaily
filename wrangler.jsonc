@@ -6,6 +6,6 @@
   "kv_namespaces": [{ "binding": "VOICE", "id": "f03ff833d2614ac188b7a0fb5d194a24" }],
   "durable_objects": { "bindings": [{ "name": "RK", "class_name": "RkRoom" }] },
   "migrations": [{ "tag": "rk1", "new_sqlite_classes": ["RkRoom"] }],
-  "triggers": { "crons": ["0 13 * * *"] },
+  "triggers": { "crons": ["0 13 * * *", "*/5 * * * *"] },
   "keep_vars": true
 }

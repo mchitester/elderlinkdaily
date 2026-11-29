@@ -53,6 +53,7 @@ input{font:inherit;font-size:1.3rem;padding:12px;border-radius:12px;border:2px s
 .help{font-size:1.05rem;color:var(--muted);margin-top:10px;line-height:1.45}
 .win{font-size:2rem;font-family:Georgia,serif}
 .hidden{display:none!important}
+.plan{background:#fff7e6;border:2px solid #f0d9a8;border-radius:14px;padding:12px 16px;margin-bottom:8px;font-size:1.15rem}.plan .pt{font-size:1.3rem;margin-bottom:4px}.plan .f{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.plan select{font:inherit;font-size:1.1rem;padding:10px;border-radius:10px;border:2px solid #ccc;flex:1;min-width:140px}.plan .u{color:var(--muted);margin:4px 0}.btn2{display:inline-block;margin-top:6px;color:var(--green);font-weight:700}
 .x{position:fixed;top:10px;right:10px;z-index:9;background:#fff}
 </style></head><body>
 <button class="x hidden" id="closeX" onclick="closeMe()">✕ Close</button>
@@ -110,7 +111,7 @@ function render(){if(!V)return;const me=V.seats[V.me];
   if(errMsg){st=esc(errMsg);cls='err'}
   $('app').innerHTML=`<h1>🀄 Rummikub <small style="font-size:.9rem;color:var(--muted);font-family:sans-serif">Game ${esc(V.code)} · ${V.pool} tiles left to draw</small></h1>
    <div class="players">${V.seats.map((s,k)=>`<div class="pl${k===V.turn&&V.status==='play'?' turn':''}">${k===V.turn&&V.status==='play'?'👉 ':''}${esc(s.name)}${s.me?' (you)':''} <small>· ${s.count} tiles${s.kind==='bot'?' · computer':!s.joined?' · not joined yet':''}</small></div>`).join('')}</div>
-   <div class="status ${cls}">${st}</div>
+   ${planBox()}<div class="status ${cls}">${st}</div>
    <div class="log">${V.log.slice(-2).map(l=>esc(l.txt)).join(' &nbsp;·&nbsp; ')}</div>
    <div class="board" id="board"></div>
    ${V.status==='over'?`<div class="panel"><div class="win">${V.winner===V.me?'🎉 You won!':V.winner!=null?'🏆 '+esc(V.seats[V.winner].name)+' won':'Game over'}</div><button class="go" onclick="again()">Play again, same players</button><button onclick="closeMe()">Done</button></div>`:''}
@@ -138,7 +139,25 @@ function arrange(s){const ok=checkSet(s);const jk=s.filter(id=>id>=104),R=s.filt
   if(!ok.ok||ok.kind!=='run')return R.concat(jk);
   const out=[];let j=jk.slice(),v=ok.start;const byN=new Map(R.map(id=>[tile(id).n,id]));
   for(v=ok.start;v<=ok.end;v++){if(byN.has(v))out.push(byN.get(v));else out.push(j.shift())}return out.concat(j)}
-let errMsg='';
+let errMsg='',showSuggest=false;
+function whenTxt(ms){const d=new Date(ms);return d.toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'})+' at '+d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})}
+function planBox(){if(!V||!V.when||V.status!=='play'||Date.now()>V.when+2*3600e3)return'';const me=V.seats[V.me]||{};const r=(V.rsvp||{})[V.me];
+  const yes=V.seats.filter((s,k)=>(V.rsvp||{})[k]==='yes').map(s=>s.name);
+  let h=`<div class="plan"><div class="pt">📅 Planned for <b>${esc(whenTxt(V.when))}</b></div>${yes.length?`<div class="u">✔ ${esc(yes.join(', '))} said yes</div>`:''}`;
+  if(V.me>=0&&!me.mama){
+    if(r==='ask'&&V.ask)h+=`<div class="u">You asked for ${esc(whenTxt(V.ask.when))}. Waiting for ${esc((V.seats.find(s=>s.mama)||{}).name||'an answer')}…</div>`;
+    else if(showSuggest){const days=[...Array(8)].map((_,k)=>{const d=new Date();d.setDate(d.getDate()+k);return`<option value="${k}">${k===0?'Today':k===1?'Tomorrow':d.toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'})}</option>`}).join('');
+      const times=[];for(let m=8*60;m<=21*60;m+=30){const hh=Math.floor(m/60),mm=m%60;times.push(`<option value="${m}">${hh%12||12}:${String(mm).padStart(2,'0')} ${hh<12?'AM':'PM'}</option>`)}
+      h+=`<div class="f"><select id="sd">${days}</select><select id="stm">${times.join('')}</select></div><button class="go" onclick="sendSuggest()">Send this time</button> <button onclick="showSuggest=false;render()">Cancel</button>`}
+    else if(r!=='yes'&&r!=='no')h+=`<div class="f"><button class="go" onclick="rsvp({})">👍 I’ll be there</button><button onclick="showSuggest=true;render()">🕑 Another time</button><button onclick="rsvp({no:true})">Can’t make it</button></div>`;
+    else h+=`<div class="u">${r==='yes'?'👍 You said yes.':'You said you can’t make it.'} <a href="#" onclick="showSuggest=true;render();return false">Suggest another time</a></div>`;
+    h+=`<a class="btn2" href="#" onclick="addCal();return false">📅 Add to my calendar</a>`}
+  return h+'</div>'}
+async function rsvp(b){const r=await api('rsvp',b);if(r.view){V=r.view;syncRack()}showSuggest=false;render()}
+function sendSuggest(){const d=new Date();d.setDate(d.getDate()+(+$('sd').value));const m=+$('stm').value;d.setHours(Math.floor(m/60),m%60,0,0);if(d.getTime()<Date.now()+10*60e3){alert('Please pick a time later than now.');return}rsvp({suggest:d.getTime()})}
+function addCal(){const z=t=>new Date(t).toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';const mama=(V.seats.find(s=>s.mama)||{}).name||'family';
+  const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Elder Link Daily//EN','BEGIN:VEVENT','UID:rk-'+V.code+'-'+V.when+'@elderlinkdaily.com','DTSTAMP:'+z(Date.now()),'DTSTART:'+z(V.when),'DTEND:'+z(V.when+3600e3),'SUMMARY:Rummikub with '+mama,'DESCRIPTION:'+location.href,'URL:'+location.href,'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Rummikub with '+mama,'TRIGGER:-PT15M','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar'}));a.download='rummikub.ics';document.body.append(a);a.click();a.remove()}
 function clearErr(){errMsg=''}
 function onRackTile(id){if(!myTurn())return;clearErr();sel.has(id)?sel.delete(id):sel.add(id);render()}
 function canTouchTable(id){if(!V.table.flat().includes(id))return true;return V.seats[V.me].opened}

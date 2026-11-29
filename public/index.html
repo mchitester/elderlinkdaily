@@ -605,7 +605,7 @@ const GAMES=[
  {t:'Left Right Center',d:'Roll the dice and pass the chips',ic:'🎲',fn:()=>lrc()},
  {t:'Whodunit',d:'Listen to the clues and solve the case',ic:'🕵️',fn:()=>whodunit()},
 ];
-const APP_VERSION='10.4',APP_DATE='November 27, 2026';
+const APP_VERSION='10.5',APP_DATE='November 27, 2026';
 let homeTab='today';
 function home(tab){if(typeof tab==='string')homeTab=tab;stopTimers();inGame=false;document.querySelectorAll('.ov').forEach(o=>o.remove());if(!S.name.trim())return welcome();app.innerHTML='';
   const hr=new Date().getHours();const g=hr<12?'Good morning':hr<17?'Good afternoon':'Good evening';
@@ -1439,39 +1439,73 @@ function rkTok(){let t=store.get('rkTok','');if(!t){t=Array.from(crypto.getRando
 function rkHH(){return store.get('household','')||'main'}
 function rkMine(cb){if(!LV_SITE){cb&&cb([]);return}fetch(`/rkapi/mine?h=${rkHH()}`,{cache:'no-store'}).then(r=>r.json()).then(L=>{rkGames=(L||[]).filter(g=>g.mama>=0);cb&&cb(rkGames)}).catch(()=>cb&&cb(rkGames))}
 function rkOthers(g){return g.names.filter((n,k)=>k!==g.mama).join(' and ')}
+function rkRsvpTxt(g){const r=g.rsvp||{};const yes=g.names.filter((n,k)=>r[k]==='yes'),no=g.names.filter((n,k)=>r[k]==='no');return (yes.length?` · ${yes.join(' and ')} said yes ✔`:'')+(no.length?` · ${no.join(' and ')} can’t make it`:'')+(!yes.length&&!no.length?' · waiting for an answer':'')}
 function rkFeature(){const box=h('div',{class:'card-box',style:'display:flex;align-items:center;gap:16px;padding:14px 18px;margin:8px auto 10px;max-width:760px;cursor:pointer;border:3px solid #c9962b',onclick:()=>{beep('tap');rkLobby()}});
   const draw=()=>{const mine=rkGames.find(g=>g.status==='play'&&g.turn===g.mama);const any=rkGames.find(g=>g.status==='play');box.innerHTML='';
     box.append(h('div',{style:'font-size:3.4rem'},'🀄'),h('div',{style:'flex:1;text-align:left'},h('div',{style:'font-size:1.7rem;font-weight:800;font-family:var(--serif,Georgia,serif)'},'Rummikub'),
-      h('div',{style:'font-size:1.15rem;color:'+(mine?'#2f6b4f;font-weight:700':'var(--muted)')},mine?`👉 It’s your turn with ${rkOthers(mine)}!`:any?`Game going with ${rkOthers(any)}`:'Play the family, or the computer')),
+      h('div',{style:'font-size:1.15rem;color:'+(mine?'#2f6b4f;font-weight:700':'var(--muted)')},(()=>{const pl=rkGames.find(g=>g.status==='play'&&g.when&&g.when>Date.now()-3600e3&&!(g.started||[]).some(Boolean));return pl?`📅 With ${rkOthers(pl)}, ${rkWhen(pl.when)}`:mine?`👉 It’s your turn with ${rkOthers(mine)}!`:any?`Game going with ${rkOthers(any)}`:'Play the family, or the computer'})())),
       h('button',{class:'btn good',style:'min-height:64px;font-size:1.3rem;padding:0 26px'},mine?'▶ Your turn':'▶ Play'));fitHome&&fitHome()};
   draw();rkMine(draw);return box}
 function rkOpen(code){stopSay();inGame=true;const L=h('div',{class:'exlayer',style:'padding:0;background:#f3ecdf;display:block'});
   const f=h('iframe',{src:`/rummikub/?g=${code}&app=1&mt=${rkTok()}&h=${rkHH()}`,style:'border:0;width:100%;height:100%;display:block'});L.append(f);document.body.append(L);
   window.rkClose=()=>{L.remove();inGame=false;rkMine(()=>home('play'))};statAdd('rummikub')}
-function rkNew(seats){const body={hh:rkHH(),seats,claim:0,mamaTok:rkTok()};
-  fetch('/rkapi/new',{method:'POST',body:JSON.stringify(body)}).then(r=>r.json()).then(r=>{if(!r.ok){modal('Hmm…',r.why||'Could not start the game. Check the internet and try again.',[['OK',()=>{},'good']]);return}rkOpen(r.code)}).catch(()=>modal('No internet?','Rummikub needs the internet to play. You can play the practice game instead.',[['Practice game',rummikub,'good'],['Back',()=>{},'alt']]))}
+function rkWhen(ms){const d=new Date(ms),now=new Date(),t=d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});const dd=Math.round((new Date(d.toDateString())-new Date(now.toDateString()))/864e5);
+  return (dd===0?'today':dd===1?'tomorrow':d.toLocaleDateString('en-US',{weekday:'long'}))+' at '+t}
+function rkPickTime(names,cb){const L=h('div',{class:'exlayer memx',style:'align-items:flex-start;overflow-y:auto'});const box=h('div',{class:'mem-in',style:'max-width:760px;text-align:center'});L.append(box);document.body.append(L);
+  let day=0,hr=null,half=false;const chip=(t,on,f)=>h('button',{style:`min-height:58px;min-width:84px;padding:0 14px;border-radius:14px;font-size:1.2rem;font-weight:700;border:3px solid ${on?'#2f6b4f':'#c9bfae'};background:${on?'#e3f1e8':'#fff'}`,onclick:()=>{beep('tap');f();draw()}},t);
+  const at=()=>{if(hr==null)return null;const d=new Date();d.setDate(d.getDate()+day);d.setHours(hr,half?30:0,0,0);return d.getTime()};
+  const draw=()=>{box.innerHTML='';const days=[0,1,2,3,4,5,6].map(k=>{const d=new Date();d.setDate(d.getDate()+k);return[k,k===0?'Today':k===1?'Tomorrow':d.toLocaleDateString('en-US',{weekday:'long'})]});
+    const ms=at(),past=ms!=null&&ms<Date.now()+5*60e3;
+    box.append(h('div',{class:'ptitle'},`🕑 When would you like to play with ${names}?`),
+      h('div',{class:'msg'},'Pick a day'),h('div',{style:'display:flex;flex-wrap:wrap;gap:8px;justify-content:center'},...days.map(([k,t])=>chip(t,day===k,()=>day=k))),
+      h('div',{class:'msg',style:'margin-top:14px'},'Pick a time'),h('div',{style:'display:flex;flex-wrap:wrap;gap:8px;justify-content:center'},...[9,10,11,12,13,14,15,16,17,18,19,20].map(x=>chip(`${x%12||12} ${x<12?'AM':'PM'}`,hr===x,()=>hr=x))),
+      h('div',{style:'display:flex;gap:8px;justify-content:center;margin-top:10px'},chip('on the hour',!half,()=>half=false),chip('at half past',half,()=>half=true)),
+      h('div',{style:'font-size:1.5rem;font-weight:700;margin:16px 0 4px;min-height:2rem'},ms==null?'':past?'⏰ That time has already passed. Pick a later one.':`📅 ${rkWhen(ms).replace(/^./,c=>c.toUpperCase())}`),
+      h('div',{class:'row',style:'gap:10px'},h('button',{class:'btn good',style:'min-height:70px;font-size:1.35rem;padding:0 30px',disabled:ms==null||past,onclick:()=>{L.remove();cb(ms)}},'📨 Send the invitation'),h('button',{class:'btn alt',onclick:()=>L.remove()},'Cancel')))};
+  draw();sayParts(`When would you like to play with ${names}?`)}
+function rkNew(seats,when){const body={hh:rkHH(),seats,claim:0,mamaTok:rkTok(),when};
+  fetch('/rkapi/new',{method:'POST',body:JSON.stringify(body)}).then(r=>r.json()).then(r=>{if(!r.ok){modal('Hmm…',r.why||'Could not start the game. Check the internet and try again.',[['OK',()=>{},'good']]);return}
+    if(!when)return rkOpen(r.code);const who=seats.filter(x=>!x.mama).map(x=>x.name).join(' and ');
+    sayParts(`I sent the invitation to ${who}!`,`I’ll remind you fifteen minutes before.`);
+    modal('📨 Invitation sent!',`${who} ${seats.length>2?'are':'is'} invited to play Rummikub ${rkWhen(when)}. I’ll remind you 15 minutes before.`,[['👍 Great',()=>{stopSay();rkMine(()=>rkLobby())},'good']],h('div',{style:'font-size:4rem'},'🀄'))}).catch(()=>modal('No internet?','Rummikub needs the internet to play. You can play the practice game instead.',[['Practice game',rummikub,'good'],['Back',()=>{},'alt']]))}
 function rkLobby(){const body=frame('Rummikub');const box=h('div',{style:'max-width:760px;margin:0 auto'});body.append(box);
   const fam=isDoris()?SONS.slice():[];const comp=(S.others&&S.others[0])||'Ruby';const picked=new Set();
   const draw=()=>{box.innerHTML='';const live=rkGames.filter(g=>g.status==='play');
     if(live.length){box.append(h('div',{class:'ptitle',style:'font-size:1.5rem'},'Your games'));
       live.forEach(g=>box.append(h('button',{class:'btn '+(g.turn===g.mama?'good':''),style:'display:block;width:100%;min-height:70px;font-size:1.3rem;margin:8px 0;text-align:left;padding:10px 20px',onclick:()=>rkOpen(g.code)},
-        `🀄 With ${rkOthers(g)}`,h('div',{style:'font-size:1rem;font-weight:500;margin-top:4px'},g.turn===g.mama?'👉 Your turn!':`Waiting for ${g.turnName}…`))))}
+        `🀄 With ${rkOthers(g)}`,h('div',{style:'font-size:1rem;font-weight:500;margin-top:4px'},g.when&&g.when>Date.now()-3600e3&&!(g.started||[]).some(Boolean)?`📅 ${rkWhen(g.when)}${rkRsvpTxt(g)}`:g.turn===g.mama?'👉 Your turn!':`Waiting for ${g.turnName}…`))))}
     box.append(h('div',{class:'ptitle',style:'font-size:1.5rem;margin-top:16px'},'Start a new game'));
     const chips=h('div',{style:'display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:8px 0'});
     const drawChips=()=>{chips.innerHTML='';fam.concat(['🤖 '+comp]).forEach(n=>{const on=picked.has(n);chips.append(h('button',{style:`min-height:60px;padding:0 20px;border-radius:14px;font-size:1.25rem;font-weight:700;border:3px solid ${on?'#2f6b4f':'#c9bfae'};background:${on?'#e3f1e8':'#fff'}`,onclick:()=>{on?picked.delete(n):picked.size<3&&picked.add(n);beep('tap');drawChips()}},(on?'☑ ':'☐ ')+n))});
-      go.disabled=!picked.size};
-    const go=h('button',{class:'btn good',style:'min-height:72px;font-size:1.4rem;padding:0 34px;margin-top:6px',onclick:()=>{const seats=[{name:N(),kind:'human',mama:true}];[...picked].forEach(n=>seats.push(n.startsWith('🤖')?{name:comp,kind:'bot'}:{name:n,kind:'human'}));beep('good');rkNew(seats)}},'▶ Start the game');
-    box.append(h('div',{class:'msg'},fam.length?'Who would you like to play with? (up to 3)':'Pick a player:'),chips,h('div',{class:'row'},go),
+      go.disabled=!picked.size;later.style.display=[...picked].some(n=>!n.startsWith('🤖'))?'':'none'};
+    const mkSeats=()=>{const seats=[{name:N(),kind:'human',mama:true}];[...picked].forEach(n=>seats.push(n.startsWith('🤖')?{name:comp,kind:'bot'}:{name:n,kind:'human'}));return seats};
+    const go=h('button',{class:'btn good',style:'min-height:72px;font-size:1.4rem;padding:0 34px;margin-top:6px',onclick:()=>{beep('good');rkNew(mkSeats())}},'▶ Play now');
+    const later=h('button',{class:'btn',style:'min-height:72px;font-size:1.4rem;padding:0 30px;margin-top:6px',onclick:()=>{const seats=mkSeats();rkPickTime(seats.filter(x=>x.kind==='human'&&!x.mama).map(x=>x.name).join(' and '),ms=>rkNew(seats,ms))}},'🕑 Pick a time');
+    box.append(h('div',{class:'msg'},fam.length?'Who would you like to play with? (up to 3)':'Pick a player:'),chips,h('div',{class:'row',style:'gap:10px'},go,later),
       fam.length?h('div',{class:'msg small',style:'margin-top:8px'},'Family players get the game on their phones. Everyone takes their turn whenever they can, even over a few days.'):null,
       h('div',{class:'row',style:'margin-top:18px'},h('button',{class:'btn alt',onclick:rummikub},'🧮 Quick practice game (easier)')));
     drawChips()};
   draw();rkMine(draw)}
-function rkCheck(){if(!LV_SITE||inGame||document.querySelector('.ov,.exlayer,.splash'))return;rkMine(L=>{const g=L.find(g=>g.status==='play'&&g.turn===g.mama);if(!g)return;
+function rkCheck(){if(!LV_SITE||inGame||document.querySelector('.ov,.exlayer,.splash'))return;rkMine(L=>{const now=Date.now();
+  const once=k=>{if(store.get(k,false))return false;store.set(k,true);return true};
+  const icon=h('div',{style:'font-size:4rem'},'🀄');
+  for(const g of L.filter(g=>g.status==='play')){const others=rkOthers(g);
+    if(g.ask&&once('rkAsk_'+g.code+'_'+g.ask.at)){beep('good');const t=rkWhen(g.ask.when);sayParts(`${g.ask.name} asks if you could play Rummikub ${t} instead.`);
+      const ans=ok=>fetch(`/rkapi/g/${g.code}/answer`,{method:'POST',body:JSON.stringify({tok:rkTok(),ok})}).then(()=>rkMine());
+      modal(`🀄 ${g.ask.name} asks for another time`,`Could you play Rummikub ${t} instead of ${rkWhen(g.when)}?`,[[`👍 Yes, ${t} works`,()=>{stopSay();ans(true);say('Wonderful! I’ll let them know.')},'good'],['Keep the first time',()=>{stopSay();ans(false)},'alt']],icon);return}
+    const r=g.rsvp||{};for(const k in r){if((r[k]==='yes'||r[k]==='no')&&g.when&&once(`rkR_${g.code}_${k}_${r[k]}_${g.when}`)){const nm=g.names[k];beep('good');
+      if(r[k]==='yes'){sayParts(`${nm} said yes!`,`Rummikub ${rkWhen(g.when)}.`);modal(`🀄 ${nm} said yes!`,`You’re playing Rummikub ${rkWhen(g.when)}. I’ll remind you 15 minutes before.`,[['👍 Wonderful',()=>stopSay(),'good']],icon)}
+      else{sayParts(`${nm} can’t make it this time.`);modal(`${nm} can’t make it`,`${nm} can’t play Rummikub ${rkWhen(g.when)}. Maybe another day!`,[['OK',()=>stopSay(),'good']],icon)}return}}
+    if(g.when&&now>=g.when-16*60e3&&now<g.when&&once('rkSoon_'+g.code+'_'+g.when)){beep('good');const t=new Date(g.when).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+      sayParts(`${N()}, ${others} is coming to play Rummikub at ${t}!`);modal(`🀄 Rummikub at ${t}!`,`${others} is coming to play Rummikub with you at ${t}.`,[['▶ Open the game',()=>{stopSay();rkOpen(g.code)},'good'],['OK',()=>stopSay(),'alt']],icon);return}
+    if(g.when&&now>=g.when&&now<g.when+2*3600e3&&once('rkNow_'+g.code+'_'+g.when)){beep('good');sayParts(`${N()}, it’s time for Rummikub with ${others}!`);
+      modal('🀄 Time for Rummikub!',`It’s time to play with ${others}.`,[['▶ Play now',()=>{stopSay();rkOpen(g.code)},'good'],['Later',()=>stopSay(),'alt']],icon);return}}
+  const g=L.find(g=>g.status==='play'&&g.turn===g.mama&&!(g.when&&now<g.when-15*60e3));if(!g)return;
   const key='rkSeen_'+g.code+'_'+g.updated;if(store.get(key,false))return;store.set(key,true);
-  const others=rkOthers(g),isNew=g.last&&/^New game/.test(g.last.txt);beep('good');
+  const others=rkOthers(g),isNew=g.last&&/^(New game|Planned)/.test(g.last.txt);beep('good');
   sayParts(isNew?`${N()}, your family wants to play Rummikub with you!`:`${N()}, it’s your turn in Rummikub!`,isNew?`${others} started a game.`:`${others} just played.`);
-  modal(isNew?`🀄 ${others} wants to play Rummikub!`:`🀄 Your turn in Rummikub!`,isNew?`${others} started a game with you.`:`${others} just played. Take your turn whenever you’re ready.`,[['▶ Play now',()=>{stopSay();rkOpen(g.code)},'good'],['Later',()=>stopSay(),'alt']],h('div',{style:'font-size:4rem'},'🀄'))})}
-setTimeout(rkCheck,15000);setInterval(rkCheck,90000);
+  modal(isNew?`🀄 ${others} wants to play Rummikub!`:`🀄 Your turn in Rummikub!`,isNew?`${others} started a game with you.`:`${others} just played. Take your turn whenever you’re ready.`,[['▶ Play now',()=>{stopSay();rkOpen(g.code)},'good'],['Later',()=>stopSay(),'alt']],icon)})}
+setTimeout(rkCheck,15000);setInterval(rkCheck,60000);
 
 /* ---------- Rummikub practice (vs. computer, simpler) ---------- */
 function rkValid(ts){if(ts.length<3)return false;const ns=ts.map(t=>t.n),cs=ts.map(t=>t.c);

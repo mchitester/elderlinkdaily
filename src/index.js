@@ -1,4 +1,4 @@
-import { RkRoom, rkRoute, rkList } from './rkroom.js';
+import { RkRoom, rkRoute, rkList, rkReminders } from './rkroom.js';
 export { RkRoom };
 // Elder Link Daily worker: static files, Range support for audio, and Laurie's voice (/tts).
 const VOICE_ID = 'Rfr8Cn9daYiYJv4iZLHl';
@@ -568,7 +568,7 @@ ${rows.length ? rows.map(card).join('') : '<section>Nothing yet. On her iPad, op
 }
 
 export default {
-  async scheduled(event, env, ctx) { ctx.waitUntil((async () => { const st = await tfStatus(env); if (!st || st.status === 'TWILIO_APPROVED') await dailyTexts(env); })()); },
+  async scheduled(event, env, ctx) { ctx.waitUntil((async () => { if (event.cron === '*/5 * * * *') return rkReminders(env); const st = await tfStatus(env); if (!st || st.status === 'TWILIO_APPROVED') await dailyTexts(env); })()); },
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === '/local') return localRoute(env, url);
