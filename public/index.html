@@ -627,7 +627,7 @@ const GAMES=[
  {t:'Whodunit',d:'Listen to the clues and solve the case',ic:'🕵️',fn:()=>whodunit()},
  {t:'Bunco',d:'Roll the dice with a partner. Shout Bunco!',ic:'🎲',fn:()=>bunco()},
 ];
-const APP_VERSION='11.7',APP_DATE='November 27, 2026';
+const APP_VERSION='11.8',APP_DATE='November 27, 2026';
 let homeTab='today';
 function home(tab){if(typeof tab==='string')homeTab=tab;stopTimers();inGame=false;document.querySelectorAll('.ov').forEach(o=>o.remove());if(!S.name.trim())return welcome();app.innerHTML='';
   const hr=new Date().getHours();const g=hr<12?'Good morning':hr<17?'Good afternoon':'Good evening';
@@ -2767,7 +2767,7 @@ function bookPlay(b){bookStopAll(true);const p=bkGet(b.id)||{ti:0,pos:0};let ti=
     bkSave(0);if(go)resume()}
   quietUntil=Date.now()+90e3;statAdd('book');store.set('bkLast',b.id);
   load(ti,Math.max(0,(p.pos||0)-15),false);msg.textContent='';pp.textContent='⏸ Pause';
-  const intro=p.pos||p.ti?'Let’s pick up where we left off.':`Here is ${b.title}.`;
+  const intro=p.pos||p.ti?'Let’s pick up where we left off.':(b.intro?b.intro.replace(/Mama C/g,N()):`Here is ${b.title}.`);
   const go=()=>{if(L.isConnected&&bookA&&bookA.paused&&!msg.textContent)resume()};
   const HANDS=isDoris()?[`A new narrator is going to read this to you, ${N()}. I’m going to take a little break and do some baking!`, `A new narrator is going to read this to you, ${N()}. I’m going to bake some cookies with Megan!`, `A new narrator is going to read this to you, ${N()}. I’m off to the kitchen. Something sweet is coming out of the oven!`]:[`A new narrator is going to read this to you, ${N()}. I’m going to take a little break and do some baking!`];const hand=HANDS[store.get('handI',0)%HANDS.length];store.set('handI',store.get('handI',0)+1);
   if(S.speak)voiceSay(intro,{onend:()=>{if(L.isConnected&&bookA&&bookA.paused&&!msg.textContent)voiceSay(hand,{onend:go});else go()}});setTimeout(go,S.speak?20000:300)}
