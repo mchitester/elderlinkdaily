@@ -627,7 +627,7 @@ const GAMES=[
  {t:'Whodunit',d:'Listen to the clues and solve the case',ic:'🕵️',fn:()=>whodunit()},
  {t:'Bunco',d:'Roll the dice with a partner. Shout Bunco!',ic:'🎲',fn:()=>bunco()},
 ];
-const APP_VERSION='11.5',APP_DATE='November 27, 2026';
+const APP_VERSION='11.6',APP_DATE='November 27, 2026';
 let homeTab='today';
 function home(tab){if(typeof tab==='string')homeTab=tab;stopTimers();inGame=false;document.querySelectorAll('.ov').forEach(o=>o.remove());if(!S.name.trim())return welcome();app.innerHTML='';
   const hr=new Date().getHours();const g=hr<12?'Good morning':hr<17?'Good afternoon':'Good evening';
@@ -2742,7 +2742,7 @@ function bookPlay(b){bookStopAll(true);const p=bkGet(b.id)||{ti:0,pos:0};let ti=
   const L=h('div',{class:'exlayer memx bookx'}),box=h('div',{class:'mem-in',style:'max-width:760px'});L.append(box);document.body.append(L);
   const chap=h('div',{class:'bchap'}),bar=h('div',{class:'bbar'},h('i')),tm=h('div',{class:'muted',style:'font-size:1.05rem'}),msg=h('div',{class:'bmsg'});
   const pp=h('button',{class:'btn good bbig',onclick:()=>{beep('tap');bookA&&bookA.paused?resume():pause('Paused. Tap ▶ when you’re ready.')}},'⏸ Pause');
-  const close=()=>{bkSave(0);bookStopAll(false);stopSay();L.remove();quietUntil=0};
+  const t0=Date.now();const close=()=>{bkSave(0);bookStopAll(false);stopSay();L.remove();quietUntil=0;if(Date.now()-t0>90e3)sayParts(`I’m back from my baking, ${N()}!`)};
   box.append(h('div',{style:'font-size:4.2rem;line-height:1'},b.ic),h('div',{class:'ptitle',style:'margin:6px 0 2px'},b.title),h('div',{class:'muted',style:'font-size:1.15rem'},b.author),chap,bar,tm,msg,
     h('div',{class:'row',style:'justify-content:center;flex-wrap:wrap;gap:10px;margin-top:10px'},h('button',{class:'btn alt bmid',onclick:()=>{if(bookA){bookA.currentTime=Math.max(0,bookA.currentTime-30);beep('tap')}}},'⏪ Back 30 sec'),pp,h('button',{class:'btn alt bmid',onclick:()=>{beep('tap');if(ti<b.tracks.length-1)load(ti+1,0,true)}},'Next part ⏭')),
     h('button',{class:'btn alt',style:'margin-top:14px;min-height:56px;font-size:1.15rem',onclick:()=>{beep('tap');close();bookShelf()}},'📚 Back to the bookshelf'),
@@ -2767,7 +2767,8 @@ function bookPlay(b){bookStopAll(true);const p=bkGet(b.id)||{ti:0,pos:0};let ti=
   load(ti,Math.max(0,(p.pos||0)-15),false);msg.textContent='';pp.textContent='⏸ Pause';
   const intro=p.pos||p.ti?'Let’s pick up where we left off.':`Here is ${b.title}.`;
   const go=()=>{if(L.isConnected&&bookA&&bookA.paused&&!msg.textContent)resume()};
-  if(S.speak)voiceSay(intro,{onend:go});setTimeout(go,S.speak?9000:300)}
+  const hand=`A new narrator is going to read this to you, ${N()}. I’m going to take a little break and do some baking!`;
+  if(S.speak)voiceSay(intro,{onend:()=>{if(L.isConnected&&bookA&&bookA.paused&&!msg.textContent)voiceSay(hand,{onend:go});else go()}});setTimeout(go,S.speak?20000:300)}
 let APPTS=store.get('appts',[]);
 function apptPull(){if(!LV_SITE)return;fetch(`${ME_BASE}/me-appt?${meQ()}`,{cache:'no-store'}).then(r=>r.json()).then(a=>{if(Array.isArray(a)){APPTS=a;store.set('appts',a)}}).catch(()=>{})}
 setTimeout(apptPull,4000);setInterval(apptPull,30*60e3);addEventListener('visibilitychange',()=>{if(!document.hidden)apptPull()});
