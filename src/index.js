@@ -93,13 +93,13 @@ async function recSave(request, env, url) {
   const type = request.headers.get('Content-Type') || 'audio/mp4';
   const key = pre + await sha(n);
   await env.VOICE.put(key, buf, { metadata: { type, text: text.slice(0, 300), at: Date.now() } });
-  if (pre === 'rec:' && /Mama C/.test(text)) { try { await nameCut(env, key, buf, type, text); } catch (e) {} }
+  if (pre === 'rec:' && /mama c/i.test(text)) { try { await nameCut(env, key, buf, type, text); } catch (e) {} }
   return new Response('saved', { headers: { 'Access-Control-Allow-Origin': '*' } });
 }
 
 /* Find where "Mama C" is spoken in one of Laurie's recordings, so the app can swap in another family's name. */
 async function nameCut(env, key, buf, type, text) {
-  if ((text.match(/Mama C/g) || []).length !== 1) { await env.VOICE.put('cut:' + key, JSON.stringify({ skip: 'count' })); return null; }
+  if ((text.match(/mama c/gi) || []).length !== 1) { await env.VOICE.put('cut:' + key, JSON.stringify({ skip: 'count' })); return null; }
   const apiKey = env.ELEVEN_KEY || await env.VOICE.get('cfg:eleven');
   const fd = new FormData(); fd.append('file', new Blob([buf], { type }), /video/.test(type) ? 'line.mp4' : 'line.m4a'); fd.append('text', text);
   const r = await fetch('https://api.elevenlabs.io/v1/forced-alignment', { method: 'POST', headers: { 'xi-api-key': apiKey }, body: fd });
@@ -118,7 +118,7 @@ async function cutsBackfill(env, url) {
   do {
     const l = await env.VOICE.list({ prefix: 'rec:', cursor }); cursor = l.list_complete ? null : l.cursor;
     for (const k of l.keys) {
-      if (k.name.split(':').length !== 2 || !k.metadata || !/Mama C/.test(k.metadata.text || '')) continue;
+      if (k.name.split(':').length !== 2 || !k.metadata || !/mama c/i.test(k.metadata.text || '')) continue;
       if (await env.VOICE.get('cut:' + k.name)) continue;
       if (done >= max) { todo++; continue; }
       const v = await env.VOICE.getWithMetadata(k.name, 'arrayBuffer');
