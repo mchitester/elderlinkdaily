@@ -6,6 +6,10 @@ export { VcRoom };
 const VOICE_ID = 'Rfr8Cn9daYiYJv4iZLHl';
 const VER = 'v3';
 const DAILY_CHAR_CAP = 8000;
+// Voice-cost protection for families other than Mama C ("main"): each family gets a daily and monthly
+// allowance of new copied-voice speech; all other families together share a daily pool, so Mama C always has room.
+// Saved lines and real booth recordings are free and never count. Over the limit, the iPad's own voice reads instead.
+const HH_DAY_CAP = 1500, HH_MONTH_CAP = 12000, OTHERS_DAY_CAP = 4000;
 
 async function sha(s) {
   const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
@@ -36,6 +40,15 @@ async function tts(request, env, url) {
   const day = 'chars:' + new Date().toISOString().slice(0, 10);
   const used = Number(await env.VOICE.get(day) || 0);
   if (used + text.length > DAILY_CHAR_CAP && url.searchParams.get('k') !== env.WARM_KEY) return new Response('daily cap', { status: 429 });
+  const who = (url.searchParams.get('u') || hhv || '').replace(/[^a-z0-9]/g, '');
+  const mon = new Date().toISOString().slice(0, 7), dayS = new Date().toISOString().slice(0, 10);
+  let hhDay = 0, hhMon = 0, others = 0, monCap = HH_MONTH_CAP;
+  if (who && who !== 'main') {
+    [hhDay, hhMon, others] = (await Promise.all([env.VOICE.get('vu:' + who + ':' + dayS), env.VOICE.get('vu:' + who + ':' + mon), env.VOICE.get('vu:others:' + dayS)])).map(x => Number(x || 0));
+    const lim = await env.VOICE.get('vlim:' + who); if (lim != null && lim !== '') monCap = Number(lim);
+    const dayCap = Math.max(HH_DAY_CAP, Math.round(monCap / 8));
+    if (hhDay + text.length > dayCap || hhMon + text.length > monCap || others + text.length > OTHERS_DAY_CAP) return new Response('family voice limit', { status: 429 });
+  }
   const model = 'eleven_multilingual_v2';
   const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}?output_format=mp3_44100_128`, {
     method: 'POST',
@@ -46,6 +59,10 @@ async function tts(request, env, url) {
   const buf = await r.arrayBuffer();
   await env.VOICE.put(key, buf);
   await env.VOICE.put(day, String(used + text.length), { expirationTtl: 3 * 86400 });
+  if (who && who !== 'main') await Promise.all([
+    env.VOICE.put('vu:' + who + ':' + dayS, String(hhDay + text.length), { expirationTtl: 3 * 86400 }),
+    env.VOICE.put('vu:' + who + ':' + mon, String(hhMon + text.length), { expirationTtl: 70 * 86400 }),
+    env.VOICE.put('vu:others:' + dayS, String(others + text.length), { expirationTtl: 3 * 86400 })]);
   headers['X-Voice'] = 'new';
   return new Response(buf, { headers });
 }
@@ -151,6 +168,8 @@ async function households(env) {
 async function adminPage(env, url) {
   if (!await adminOk(url)) return new Response('Not found', { status: 404 });
   const hs = await households(env);
+  const monK = new Date().toISOString().slice(0, 7);
+  await Promise.all(hs.map(async o => { if (o.h === 'main') return; o.vu = Number(await env.VOICE.get('vu:' + o.h + ':' + monK) || 0); const l = await env.VOICE.get('vlim:' + o.h); o.vlim = l == null || l === '' ? HH_MONTH_CAP : Number(l); }));
   const fq = (await env.VOICE.get('facq', 'json')) || [];
   const a = esc(url.searchParams.get('a'));
   const card = o => {
@@ -163,8 +182,9 @@ async function adminPage(env, url) {
     }).join('');
     return `<section><h2>${esc(o.label || (r.name ? r.name + '’s iPad' : 'Household ' + o.h))}</h2>
       <p class="u">Last seen: ${r.updated ? new Date(r.updated).toLocaleString('en-US', { timeZone: 'America/New_York' }) : 'never'} · App ${esc(r.ver || '?')} · Voice ${esc(r.voice || '?')} · ID ${o.h}</p>
+      ${o.h !== 'main' ? `<p class="u">🎙️ Copied-voice speech this month: <b>${(o.vu || 0).toLocaleString()}</b> of ${(o.vlim || 0).toLocaleString()} characters (about $${((o.vu || 0) * 0.00015).toFixed(2)}). Over the limit, the iPad voice reads instead.</p>` : '<p class="u">🎙️ Mama C has no voice limit.</p>'}
       ${o.push ? `<p class="pend">Pending change (sent ${new Date(o.push.v).toLocaleString('en-US', { timeZone: 'America/New_York' })}): ${esc(JSON.stringify(o.push.set))}</p>` : ''}
-      <details><summary>Change settings</summary><form data-h="${o.h}">${fields}<button type="submit">Send changes</button><p class="u">Only fields you fill in are changed. They apply the next time the app is open (within 10 minutes).</p></form></details></section>`;
+      <details><summary>Change settings</summary><form data-h="${o.h}">${fields}${o.h !== 'main' ? `<label class="f"><span>Monthly copied-voice allowance (characters; default ${HH_MONTH_CAP.toLocaleString()}, 0 = iPad voice only)</span><input name="vlim" placeholder="${o.vlim}" data-type="number"></label>` : ''}<button type="submit">Send changes</button><p class="u">Only fields you fill in are changed. They apply the next time the app is open (within 10 minutes).</p></form></details></section>`;
   };
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Elder Link Admin</title>
 <style>body{font-family:-apple-system,system-ui,sans-serif;background:#f7f2e8;color:#1b2a4a;margin:0 auto;padding:16px;max-width:680px}h1{font-family:Georgia,serif}section{background:#fff;border-radius:16px;padding:14px 16px;margin:14px 0;box-shadow:0 2px 10px rgba(0,0,0,.06)}
@@ -184,6 +204,7 @@ async function adminPush(request, env, url) {
   if (!await adminOk(url)) return new Response('forbidden', { status: 403 });
   const h = (url.searchParams.get('h') || '').replace(/[^a-z0-9]/g, '');
   const set = JSON.parse(await request.text());
+  if ('vlim' in set) { const v = String(set.vlim).trim(); delete set.vlim; if (v === '') await env.VOICE.delete('vlim:' + h); else await env.VOICE.put('vlim:' + h, String(Math.max(0, Math.round(Number(v) || 0)))); if (!Object.keys(set).length) return new Response('ok'); }
   const prev = await env.VOICE.get('cfg:' + h, 'json');
   const merged = Object.assign({}, prev && prev.set, set);
   await env.VOICE.put('cfg:' + h, JSON.stringify({ v: Date.now(), set: merged }), { expirationTtl: 60 * 86400 });

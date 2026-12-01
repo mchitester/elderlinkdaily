@@ -627,7 +627,7 @@ const GAMES=[
  {t:'Whodunit',d:'Listen to the clues and solve the case',ic:'🕵️',fn:()=>whodunit()},
  {t:'Bunco',d:'Roll the dice with a partner. Shout Bunco!',ic:'🎲',fn:()=>bunco()},
 ];
-const APP_VERSION='11.8',APP_DATE='November 27, 2026';
+const APP_VERSION='11.9',APP_DATE='November 27, 2026';
 let homeTab='today';
 function home(tab){if(typeof tab==='string')homeTab=tab;stopTimers();inGame=false;document.querySelectorAll('.ov').forEach(o=>o.remove());if(!S.name.trim())return welcome();app.innerHTML='';
   const hr=new Date().getHours();const g=hr<12?'Good morning':hr<17?'Good afternoon':'Good evening';
@@ -1259,7 +1259,7 @@ function lvUnlock(){if(lvUnlocked)return;try{if(navigator.audioSession)navigator
   try{const a=lvEl();if(lvBusy)return;a.src=LV_SILENT;const pr=a.play();if(pr&&pr.then)pr.then(()=>{lvUnlocked=true}).catch(()=>{});else lvUnlocked=true}catch(e){}}
 ['touchend','click','keydown'].forEach(ev=>addEventListener(ev,lvUnlock,{capture:true,passive:true}));
 function lvUse(){return LV_OK&&S.lauVoice!==false&&S.voiceMode!=='ipad'&&lvFail<3}
-function ttsQ(){return S.voiceMode==='custom'&&store.get('household','')?'&h='+store.get('household',''):''}
+function ttsQ(){const hh=store.get('household','');return (S.voiceMode==='custom'&&hh?'&h='+hh:'')+(hh?'&u='+hh:'')}
 function lauVidStart(url,a){try{lauForce=true;lauShow();lauForce=false;const f=lauEl&&lauEl.querySelector('.lau-face');if(!f)return;lauVidStop();const v=document.createElement('video');v.className='lau-vid';v.muted=true;v.playsInline=true;v.setAttribute('playsinline','');v.src=url;f.append(v);lauEl.classList.add('vid');v.currentTime=a.currentTime||0;const p=v.play();if(p&&p.catch)p.catch(()=>lauVidStop());v.onerror=()=>lauVidStop();v.onended=()=>setTimeout(()=>{if(v.isConnected)lauVidStop()},150)}catch(e){}}
 function lauVidStop(){try{if(!lauEl)return;lauEl.querySelectorAll('.lau-vid').forEach(v=>{v.pause();v.remove()});lauEl.classList.remove('vid')}catch(e){}}
 function lvStop(){lauVidStop();lvSeq++;try{if(lvAud){lvAud.onended=null;lvAud.onerror=null;lvAud.pause()}}catch(e){}lvBusy=false}
