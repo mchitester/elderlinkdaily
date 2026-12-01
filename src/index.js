@@ -29,6 +29,11 @@ async function tts(request, env, url) {
   let voiceId = VOICE_ID;
   if (hhv) { const v = await env.VOICE.get('hhv:' + hhv, 'json'); if (v && v.id) voiceId = v.id; else return new Response('no custom voice', { status: 404 }); }
   const rec = await env.VOICE.getWithMetadata((voiceId === VOICE_ID ? 'rec:' : 'rec:' + hhv + ':') + await sha(norm(text)), 'arrayBuffer');
+  if (rec.value && url.searchParams.get('cut')) {
+    const ck = (voiceId === VOICE_ID ? 'rec:' : 'rec:' + hhv + ':') + await sha(norm(text)); const c = await env.VOICE.get('cut:' + ck, 'json');
+    return new Response(rec.value, { headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': (rec.metadata && rec.metadata.type) || 'audio/mp4', 'Cache-Control': 'no-cache', 'X-Voice': 'rec', 'X-Cut': c && c.a != null ? c.a + ',' + (c.b == null ? '' : c.b) : '', 'Access-Control-Expose-Headers': 'X-Voice, X-Video, X-Cut' } });
+  }
+  if (!rec.value && url.searchParams.get('rec_only')) return new Response('no recording', { status: 404, headers: { 'Access-Control-Allow-Origin': '*' } });
   if (rec.value) return new Response(rec.value, { headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': (rec.metadata && rec.metadata.type) || 'audio/mp4', 'Cache-Control': 'no-cache', 'X-Voice': 'rec', 'X-Video': /^video\//.test((rec.metadata && rec.metadata.type) || '') ? '1' : '0', 'Access-Control-Expose-Headers': 'X-Voice, X-Video' } });
   const key = VER + ':' + (voiceId === VOICE_ID ? '' : voiceId + ':') + await sha(text);
   const hit = env.VOICE && await env.VOICE.get(key, 'arrayBuffer');
@@ -86,8 +91,49 @@ async function recSave(request, env, url) {
   const buf = await request.arrayBuffer();
   if (buf.byteLength < 2000 || buf.byteLength > 12e6) return new Response('bad size', { status: 400 });
   const type = request.headers.get('Content-Type') || 'audio/mp4';
-  await env.VOICE.put(pre + await sha(n), buf, { metadata: { type, text: text.slice(0, 300), at: Date.now() } });
+  const key = pre + await sha(n);
+  await env.VOICE.put(key, buf, { metadata: { type, text: text.slice(0, 300), at: Date.now() } });
+  if (pre === 'rec:' && /Mama C/.test(text)) { try { await nameCut(env, key, buf, type, text); } catch (e) {} }
   return new Response('saved', { headers: { 'Access-Control-Allow-Origin': '*' } });
+}
+
+/* Find where "Mama C" is spoken in one of Laurie's recordings, so the app can swap in another family's name. */
+async function nameCut(env, key, buf, type, text) {
+  if ((text.match(/Mama C/g) || []).length !== 1) { await env.VOICE.put('cut:' + key, JSON.stringify({ skip: 'count' })); return null; }
+  const apiKey = env.ELEVEN_KEY || await env.VOICE.get('cfg:eleven');
+  const fd = new FormData(); fd.append('file', new Blob([buf], { type }), /video/.test(type) ? 'line.mp4' : 'line.m4a'); fd.append('text', text);
+  const r = await fetch('https://api.elevenlabs.io/v1/forced-alignment', { method: 'POST', headers: { 'xi-api-key': apiKey }, body: fd });
+  if (!r.ok) return null;
+  const w = ((await r.json()).words || []).filter(x => x.text.trim());
+  const i = w.findIndex((x, k) => /^mama$/i.test(x.text.replace(/[^a-z]/gi, '')) && w[k + 1] && /^c$/i.test(w[k + 1].text.replace(/[^a-z]/gi, '')));
+  if (i < 0) { await env.VOICE.put('cut:' + key, JSON.stringify({ skip: 'nomatch' })); return null; }
+  const prevEnd = i > 0 ? w[i - 1].end : 0, a = Math.max(prevEnd, w[i].start - 0.04);
+  const b = w[i + 2] ? Math.max(w[i + 1].end, w[i + 2].start - 0.03) : null;
+  const cut = { a: +a.toFixed(3), b: b == null ? null : +b.toFixed(3) };
+  await env.VOICE.put('cut:' + key, JSON.stringify(cut)); return cut;
+}
+async function cutsBackfill(env, url) {
+  if (!await adminOk(url)) return new Response('forbidden', { status: 403 });
+  let cursor, done = 0, todo = 0; const max = Number(url.searchParams.get('n') || 12);
+  do {
+    const l = await env.VOICE.list({ prefix: 'rec:', cursor }); cursor = l.list_complete ? null : l.cursor;
+    for (const k of l.keys) {
+      if (k.name.split(':').length !== 2 || !k.metadata || !/Mama C/.test(k.metadata.text || '')) continue;
+      if (await env.VOICE.get('cut:' + k.name)) continue;
+      if (done >= max) { todo++; continue; }
+      const v = await env.VOICE.getWithMetadata(k.name, 'arrayBuffer');
+      await nameCut(env, k.name, v.value, (v.metadata && v.metadata.type) || 'audio/mp4', v.metadata.text); done++;
+    }
+  } while (cursor);
+  return J({ done, left: todo });
+}
+const NAME_V = [['ex', '!'], ['calm', '.'], ['q', '?'], ['mid', ',']];
+const nameText = (v, p, nm) => `[name:${v}] ${nm}${p}`;
+async function recNames(env, url) {
+  const pre = await recAuth(env, url); if (pre !== 'rec:') return J([], 403);
+  const hs = await households(env); const out = [];
+  for (const o of hs) { const nm = o.rep && o.rep.name; if (o.h === 'main' || /^zz/.test(o.h) || !nm || /^mama c$/i.test(nm)) continue; if (!out.some(x => x.name === nm)) out.push({ name: nm }); }
+  return J(out);
 }
 
 async function recList(env, url) {
@@ -169,7 +215,8 @@ async function adminPage(env, url) {
   if (!await adminOk(url)) return new Response('Not found', { status: 404 });
   const hs = await households(env);
   const monK = new Date().toISOString().slice(0, 7);
-  await Promise.all(hs.map(async o => { if (o.h === 'main') return; o.vu = Number(await env.VOICE.get('vu:' + o.h + ':' + monK) || 0); const l = await env.VOICE.get('vlim:' + o.h); o.vlim = l == null || l === '' ? HH_MONTH_CAP : Number(l); }));
+  await Promise.all(hs.map(async o => { if (o.h === 'main') return; const nm = o.rep && o.rep.name;
+    if (nm) { o.nmRec = 0; for (const [v, pu] of NAME_V) if (await env.VOICE.get('rec:' + await sha(norm(nameText(v, pu, nm))))) o.nmRec++; } o.vu = Number(await env.VOICE.get('vu:' + o.h + ':' + monK) || 0); const l = await env.VOICE.get('vlim:' + o.h); o.vlim = l == null || l === '' ? HH_MONTH_CAP : Number(l); }));
   const fq = (await env.VOICE.get('facq', 'json')) || [];
   const a = esc(url.searchParams.get('a'));
   const card = o => {
@@ -183,6 +230,7 @@ async function adminPage(env, url) {
     return `<section><h2>${esc(o.label || (r.name ? r.name + '’s iPad' : 'Household ' + o.h))}</h2>
       <p class="u">Last seen: ${r.updated ? new Date(r.updated).toLocaleString('en-US', { timeZone: 'America/New_York' }) : 'never'} · App ${esc(r.ver || '?')} · Voice ${esc(r.voice || '?')} · ID ${o.h}</p>
       ${o.h !== 'main' ? `<p class="u">🎙️ Copied-voice speech this month: <b>${(o.vu || 0).toLocaleString()}</b> of ${(o.vlim || 0).toLocaleString()} characters (about $${((o.vu || 0) * 0.00015).toFixed(2)}). Over the limit, the iPad voice reads instead.</p>` : '<p class="u">🎙️ Mama C has no voice limit.</p>'}
+      ${o.h !== 'main' && o.rep && o.rep.name ? `<p class="u">🗣️ Laurie saying “${esc(o.rep.name)}”: <b>${o.nmRec || 0} of 4</b> recorded${(o.nmRec || 0) < 4 ? ' (it’s waiting at the top of Laurie’s booth)' : ' ✔ Laurie’s real recordings now use their name'}.</p>` : ''}
       ${o.push ? `<p class="pend">Pending change (sent ${new Date(o.push.v).toLocaleString('en-US', { timeZone: 'America/New_York' })}): ${esc(JSON.stringify(o.push.set))}</p>` : ''}
       <details><summary>Change settings</summary><form data-h="${o.h}">${fields}${o.h !== 'main' ? `<label class="f"><span>Monthly copied-voice allowance (characters; default ${HH_MONTH_CAP.toLocaleString()}, 0 = iPad voice only)</span><input name="vlim" placeholder="${o.vlim}" data-type="number"></label>` : ''}<button type="submit">Send changes</button><p class="u">Only fields you fill in are changed. They apply the next time the app is open (within 10 minutes).</p></form></details></section>`;
   };
@@ -648,6 +696,8 @@ export default {
     if (url.pathname === '/rec' && request.method === 'POST') return recSave(request, env, url);
     if (url.pathname === '/rec' && request.method === 'DELETE') { const pre = await recAuth(env, url); if (!pre) return new Response('forbidden', { status: 403 }); await env.VOICE.delete(pre + await sha(norm(url.searchParams.get('t') || ''))); return J({ ok: true }); }
     if (url.pathname === '/rec-list') return recList(env, url);
+    if (url.pathname === '/rec-names') return recNames(env, url);
+    if (url.pathname === '/admin-cuts') return cutsBackfill(env, url);
     if (url.pathname === '/rec-get') { if (await sha(url.searchParams.get('k') || '') !== LAURIE_HASH) return new Response('forbidden', { status: 403 }); return recGet(env, url); }
     if (url.pathname === '/report' && request.method === 'POST') return saveReport(request, env);
     if (url.pathname === '/family') return familyPage(env, url);

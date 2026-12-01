@@ -91,9 +91,9 @@ let any=new Set(),vid=new Set(),i=+(localStorage.getItem('lrb_i'+HH)||0),rec=nul
 const $=id=>document.getElementById(id);
 const have=t=>MODE==='video'?vid.has(norm(t)):any.has(norm(t));
 function modeUI(){const ft=document.getElementById('frametip');if(ft)ft.classList.toggle('hidden',MODE!=='video');$('mVid').classList.toggle('on',MODE==='video');$('mAud').classList.toggle('on',MODE==='audio');$('cam').classList.toggle('hidden',MODE!=='video');if(!VTYPE)$('mVid').disabled=true}
-function show(){i=Math.max(0,Math.min(L.length-1,i));localStorage.setItem('lrb_i'+HH,i);const x=L[i];$('sec').textContent=x.s;$('line').textContent=x.t;
+function show(){i=Math.max(0,Math.min(L.length-1,i));localStorage.setItem('lrb_i'+HH,i);const x=L[i];$('sec').textContent=x.s;$('line').textContent=x.d||x.t;
   $('cnt').textContent=`Line ${i+1} of ${L.length}`;{const vo=L.filter((x,k)=>isVO(k)).length;$('donecnt').innerHTML=REDO?`<span class="redo on">🔁 Redoing voice-only on video: ${vo} left · Stop</span>`:`📹 ${vid.size} with video · `+(vo?`<span class="redo">🎙️ ${vo} voice only · Redo on video ›</span>`:'🎙️ 0 voice only')}$('prog').style.width=((MODE==='video'?vid.size:any.size)/L.length*100)+'%';
-  $('already').textContent=vid.has(norm(x.t))?'✔ Already has video. You can record it again if you like.':any.has(norm(x.t))?(MODE==='video'?'🎙️ Has your voice. Record it again on video to add your face.':'✔ Already sent. You can record it again if you like.'):'';reset();modeUI();if(MODE==='video')camOn()}
+  $('already').textContent=vid.has(norm(x.t))?'✔ Already has video. You can record it again if you like.':any.has(norm(x.t))?(MODE==='video'?'🎙️ Has your voice. Record it again on video to add your face.':'✔ Already sent. You can record it again if you like.'):'';if(x.h)$('already').textContent='💡 Say just the name. '+x.h+($('already').textContent?' '+$('already').textContent:'');reset();modeUI();if(MODE==='video')camOn()}
 function reset(){blob=null;$('after').classList.add('hidden');$('recBtn').classList.remove('hidden','on');$('recBtn').textContent=MODE==='video'?'⏺ Record video':'⏺ Record';$('msg').textContent='';$('cd').textContent='';
   const v=$('pv');if(stream&&streamMode==='video'){v.muted=true;v.controls=false;v.classList.add('mirror');v.srcObject=stream;v.play().catch(()=>{})}}
 async function getStream(){if(stream&&streamMode===MODE)return stream;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;
@@ -121,12 +121,14 @@ $('sendBtn').onclick=async()=>{if(!blob)return;$('sendBtn').disabled=true;
   try{const r=await fetch('/rec?'+AUTH+'&t='+encodeURIComponent(L[i].t),{method:'POST',headers:{'Content-Type':blob.type.split(';')[0]},body:blob});
     if(!r.ok)throw new Error(await r.text());const n=norm(L[i].t);any.add(n);if(/^video/.test(blob.type))vid.add(n);else vid.delete(n);$('msg').textContent='✔ Saved!';document.dispatchEvent(new Event('lrb-sent'));setTimeout(()=>{step(1)},600)}
   catch(e){$('msg').textContent='Couldn’t send ('+e.message+'). Check the internet and tap Send again.'}finally{$('sendBtn').disabled=false}};
-let REDO=false;const isVO=k=>any.has(norm(L[k].t))&&!vid.has(norm(L[k].t));
+let REDO=false;const isVO=k=>!L[k].h&&any.has(norm(L[k].t))&&!vid.has(norm(L[k].t));
 function step(d){if(REDO){let k=i+d;while(k>=0&&k<L.length&&!isVO(k))k+=d;if(k<0||k>=L.length){const f=L.findIndex((x,n)=>isVO(n));if(f<0){REDO=false;$('msg').textContent='🎉 All your voice-only lines now have video!';i=Math.min(L.length-1,i+1)}else i=f}else i=k}else i+=d;show()}
 $('prevBtn').onclick=()=>step(-1);$('skipBtn').onclick=()=>step(1);
 $('donecnt').onclick=()=>{const n=L.filter((x,k)=>isVO(k)).length;if(!REDO&&!n)return;REDO=!REDO;if(REDO){MODE='video';localStorage.setItem('lrb_mode',MODE);const f=L.findIndex((x,k)=>isVO(k));if(f>=0)i=f}show()};
 function jumpFirst(){const f=L.findIndex(x=>!have(x.t));i=f<0?0:f}
-fetch('/rec-list?full=1&'+AUTH).then(r=>{if(r.status===403){document.body.innerHTML='<div class="wrap"><h1>This link isn’t complete.</h1><p class="sub">Please use the full link from the app’s Settings, or the one Marty sent you.</p></div>';throw 0}return r.json()}).then(a=>{
+const NAME_V=[['ex','!','Excited, like the end of “Good morning, %!”'],['calm','.','Calm and warm, like “I love you, %.”'],['q','?','As a question, like “Still with me, %?”'],['mid',',','Leading into more, like “%, it’s your turn!”']];
+const namesP=HH?Promise.resolve():fetch('/rec-names?'+AUTH).then(r=>r.ok?r.json():[]).then(ns=>{const add=[];(ns||[]).forEach(o=>NAME_V.forEach(([v,p,h])=>add.push({s:'NEW: Names for other families',t:`[name:${v}] ${o.name}${p}`,d:o.name+p,h:h.replace('%',o.name)})));L.unshift(...add)}).catch(()=>{});
+namesP.then(()=>fetch('/rec-list?full=1&'+AUTH)).then(r=>{if(r.status===403){document.body.innerHTML='<div class="wrap"><h1>This link isn’t complete.</h1><p class="sub">Please use the full link from the app’s Settings, or the one Marty sent you.</p></div>';throw 0}return r.json()}).then(a=>{
   a.forEach(x=>{if(typeof x==='string'){any.add(norm(x))}else{any.add(norm(x.t));if(x.v)vid.add(norm(x.t))}});jumpFirst();show()}).catch(()=>{});
 modeUI();show();
 setTimeout(()=>scrollTo(0,0),300);try{if(localStorage.getItem('lrb_tips'))document.getElementById('tips').classList.add('hidden');else localStorage.setItem('lrb_tips','1')}catch(e){}
