@@ -627,7 +627,7 @@ const GAMES=[
  {t:'Whodunit',d:'Listen to the clues and solve the case',ic:'🕵️',fn:()=>whodunit()},
  {t:'Bunco',d:'Roll the dice with a partner. Shout Bunco!',ic:'🎲',fn:()=>bunco()},
 ];
-const APP_VERSION='12.0',APP_DATE='November 27, 2026';
+const APP_VERSION='12.1',APP_DATE='November 27, 2026';
 let homeTab='today';
 function home(tab){if(typeof tab==='string')homeTab=tab;stopTimers();inGame=false;document.querySelectorAll('.ov').forEach(o=>o.remove());if(!S.name.trim())return welcome();app.innerHTML='';
   const hr=new Date().getHours();const g=hr<12?'Good morning':hr<17?'Good afternoon':'Good evening';
@@ -1271,12 +1271,12 @@ function voiceSay(t,opt){opt=opt||{};const txt=clean(t);if(!txt){opt.onend&&opt.
   if(opt.force)lvFail=0;if(!(opt.force?LV_OK:lvUse())){synthSpeak(txt,opt.rate,opt.onend);opt.onstat&&opt.onstat('ipad');return}
   const id=++lvSeq;lvBusy=true;const ac=new AbortController();const to=setTimeout(()=>ac.abort(),8000);
   const fail=why=>{clearTimeout(to);if(id!==lvSeq)return;lvBusy=false;lvLast='fail:'+why;if(why!=='blocked')lvFail++;synthSpeak(txt,opt.rate,opt.onend);opt.onstat&&opt.onstat('fail:'+why)};
-  let isRec=false,isVid=false;
+  let isRec=false,isVid=false,spV=null;
   const doFetch=()=>fetch(TTS_URL+'?t='+encodeURIComponent(txt)+ttsQ(),{signal:ac.signal,cache:'no-cache',headers:LV_SITE?{'X-Eld':'1'}:{}}).then(r=>{if(!r.ok)throw new Error('http '+r.status);isRec=r.headers.get('X-Voice')==='rec';isVid=isRec&&r.headers.get('X-Video')==='1';return r.blob()}).then(play).catch(e=>fail(String(e&&e.message||e).slice(0,40)));
   const play=bl=>{clearTimeout(to);if(id!==lvSeq)return;if(lvURL)URL.revokeObjectURL(lvURL);lvURL=URL.createObjectURL(bl);const a=lvEl();
      a.onended=()=>{lauVidStop();if(id!==lvSeq)return;lvBusy=false;opt.onend&&opt.onend()};a.onerror=()=>fail('decode');a.src=lvURL;try{a.preservesPitch=true;a.webkitPreservesPitch=true;a.mozPreservesPitch=true}catch(e){}a.defaultPlaybackRate=a.playbackRate=isRec?1:+(S.lauSpeed||1.12);
-     const pr=a.play();if(pr&&pr.then)pr.then(()=>{if(isVid)lauVidStart(lvURL,a);lvFail=0;lvLast=isRec?'laurie-real':'laurie';lvUnlocked=true;opt.onstat&&opt.onstat(lvLast)}).catch(()=>fail('blocked'));else lvLast='laurie'};
-  if(spliceWanted(txt)){spliceGet(txt).then(bl=>{if(id!==lvSeq)return;if(bl){isRec=true;isVid=false;play(bl)}else doFetch()}).catch(()=>{if(id===lvSeq)doFetch()});return}
+     const pr=a.play();if(pr&&pr.then)pr.then(()=>{if(isVid)lauVidStart(lvURL,a);else if(spV)lauVidSplice(spV,a);lvFail=0;lvLast=isRec?'laurie-real':'laurie';lvUnlocked=true;opt.onstat&&opt.onstat(lvLast)}).catch(()=>fail('blocked'));else lvLast='laurie'};
+  if(spliceWanted(txt)){spliceGet(txt).then(r=>{if(id!==lvSeq)return;if(r){isRec=true;isVid=false;spV=r.vid;play(r.bl)}else doFetch()}).catch(()=>{if(id===lvSeq)doFetch()});return}
   doFetch()}
 /* For other families: play Laurie's real recording with "Mama C" swapped for her recording of their loved one's name */
 const spliceCache=new Map();let spCtx=null;
@@ -1289,12 +1289,14 @@ async function spliceGet(txt){const w=spliceWanted(txt);if(!w)return null;if(spl
   const ca=+cut[0],cb=cut[1]?+cut[1]:null;
   spCtx=spCtx||new (window.AudioContext||window.webkitAudioContext)();
   const dec=ab=>new Promise((res,rej)=>{const p=spCtx.decodeAudioData(ab,res,rej);if(p&&p.then)p.then(res,rej)});
-  const [B1,B2]=await Promise.all([r1.arrayBuffer().then(dec),r2.arrayBuffer().then(dec)]);
+  const t1=(r1.headers.get('Content-Type')||''),t2=(r2.headers.get('Content-Type')||'');const [ab1,ab2]=await Promise.all([r1.arrayBuffer(),r2.arrayBuffer()]);
+  const bothVid=/^video\//.test(t1)&&/^video\//.test(t2),vb1=bothVid?new Blob([ab1.slice(0)],{type:t1}):null,vb2=bothVid?new Blob([ab2.slice(0)],{type:t2}):null;
+  const [B1,B2]=await Promise.all([dec(ab1),dec(ab2)]);
   const mono=B=>{const n=B.length,o=new Float32Array(n);for(let c=0;c<B.numberOfChannels;c++){const d=B.getChannelData(c);for(let k=0;k<n;k++)o[k]+=d[k]/B.numberOfChannels}return o};
   const sr=B1.sampleRate,x=mono(B1);let y=mono(B2);
   // trim the name clip's silence
   let s0=0,s1=y.length-1;while(s0<y.length&&Math.abs(y[s0])<.02)s0++;while(s1>s0&&Math.abs(y[s1])<.02)s1--;
-  const pad=Math.round(.04*sr);y=y.slice(Math.max(0,s0-pad),Math.min(y.length,s1+pad));if(y.length<sr*.15)return null;
+  const pad=Math.round(.04*sr),ns=Math.max(0,s0-pad)/sr*(B2.sampleRate/sr);y=y.slice(Math.max(0,s0-pad),Math.min(y.length,s1+pad));if(y.length<sr*.15)return null;
   const rms=a=>{let t=0,n=0;for(let k=0;k<a.length;k+=4){if(Math.abs(a[k])>.02){t+=a[k]*a[k];n++}}return n?Math.sqrt(t/n):0};
   const g=Math.min(1.6,Math.max(.6,(rms(x)||1)/(rms(y)||1)));
   const A=x.slice(0,Math.round(ca*sr)),C=cb!=null?x.slice(Math.round(cb*sr)):new Float32Array(0);
@@ -1306,7 +1308,20 @@ async function spliceGet(txt){const w=spliceWanted(txt);if(!w)return null;if(spl
   const buf=new ArrayBuffer(44+out.length*2),dv=new DataView(buf),ws=(p,t)=>{for(let k=0;k<t.length;k++)dv.setUint8(p+k,t.charCodeAt(k))};
   ws(0,'RIFF');dv.setUint32(4,36+out.length*2,true);ws(8,'WAVE');ws(12,'fmt ');dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,1,true);dv.setUint32(24,sr,true);dv.setUint32(28,sr*2,true);dv.setUint16(32,2,true);dv.setUint16(34,16,true);ws(36,'data');dv.setUint32(40,out.length*2,true);
   for(let k=0;k<out.length;k++)dv.setInt16(44+k*2,Math.max(-1,Math.min(1,out[k]))*32767,true);
-  const bl=new Blob([buf],{type:'audio/wav'});if(spliceCache.size>60)spliceCache.clear();spliceCache.set(txt,bl);return bl}
+  const bl=new Blob([buf],{type:'audio/wav'});
+  const res={bl,vid:bothVid?{u1:URL.createObjectURL(vb1),u2:URL.createObjectURL(vb2),ca,cb,aEnd:A.length/sr,ns,nEnd:(A.length+gap.length+y.length)/sr,cStart:C.length?(A.length+gap.length*2+y.length)/sr:null}:null};
+  if(spliceCache.size>60){spliceCache.forEach(r=>{if(r&&r.vid){URL.revokeObjectURL(r.vid.u1);URL.revokeObjectURL(r.vid.u2)}});spliceCache.clear()}spliceCache.set(txt,res);return res}
+/* Show Laurie's video with her recorded name cut in, kept in step with the spliced sound */
+function lauVidSplice(v,a){try{lauForce=true;lauShow();lauForce=false;const f=lauEl&&lauEl.querySelector('.lau-face');if(!f)return;lauVidStop();
+  const mk=u=>{const e=document.createElement('video');e.className='lau-vid';e.muted=true;e.playsInline=true;e.setAttribute('playsinline','');e.preload='auto';e.src=u;e.style.transition='opacity .18s';return e};
+  const v1=mk(v.u1),v2=mk(v.u2);v2.style.opacity=0;f.append(v1,v2);lauEl.classList.add('vid');
+  v1.currentTime=0;v1.play().catch(()=>{});v2.addEventListener('loadedmetadata',()=>{try{v2.currentTime=v.ns}catch(e){}},{once:true});
+  let ph=0;const L=.09;
+  const tick=()=>{if(!v1.isConnected||a.ended)return;const t=a.currentTime;
+    if(ph===0&&t>=v.aEnd-L){ph=1;try{v2.currentTime=v.ns+Math.max(0,t-v.aEnd)}catch(e){}v2.play().catch(()=>{});v2.style.opacity=1;v1.style.opacity=0;setTimeout(()=>v1.pause(),200)}
+    if(ph===1&&v.cStart!=null&&t>=v.cStart-L){ph=2;try{v1.currentTime=v.cb+Math.max(0,t-v.cStart)}catch(e){}v1.play().catch(()=>{});v1.style.opacity=1;v2.style.opacity=0;setTimeout(()=>v2.pause(),200)}
+    requestAnimationFrame(tick)};requestAnimationFrame(tick);
+  v1.onerror=v2.onerror=()=>lauVidStop()}catch(e){}}
 function voicePause(){try{if(lvBusy&&lvAud)lvAud.pause();else speechSynthesis.pause()}catch(e){}}
 function voiceResume(){try{if(lvBusy&&lvAud)lvAud.play();else speechSynthesis.resume()}catch(e){}}
 function speakNow(t){if(!canSpeak&&!lvUse())return;voiceSay(t);return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(String(t).replace(/[⭐👪💡📰🪑❓💧]/gu,''));u.rate=.88;u.lang='en-US';setVoice(u);speechSynthesis.speak(u)}catch(e){}}
