@@ -408,6 +408,7 @@ h1,h2,h3,.hi,.mbox .big,.top h1,.gtile b{font-family:var(--serif);letter-spacing
 .bookh{text-align:left;font-family:Georgia,serif;font-size:1.4rem;margin:12px 0 0;color:var(--ink,#1b2a4a)}.bookgo{width:100%;min-height:84px;font-size:1.4rem;margin:6px 0 4px;line-height:1.25}.bookgo small{font-size:1rem;font-weight:600;opacity:.9}
 .bchap{font-weight:800;font-size:1.3rem;margin:14px 0 8px;color:#2f6b4f}.bbar{height:14px;border-radius:8px;background:#e8dfcc;overflow:hidden;margin:6px 0}.bbar i{display:block;height:100%;width:0;background:#2f6b4f;transition:width .8s linear}.bmsg{min-height:1.5em;font-size:1.25rem;font-weight:700;color:#7a2e2e;margin-top:8px}
 .bbig{min-height:90px;min-width:220px;font-size:1.7rem}.bmid{min-height:72px;font-size:1.2rem}.bstill{position:absolute;inset:0;background:#fffdf8f2;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:inherit;z-index:3}.bookx .mem-in{position:relative}.exlayer.memx:has(.bookg){overflow-y:auto;align-items:flex-start}
+.yic{font-size:5.5rem;line-height:1.1;margin-top:6px}.ytx{font-size:1.45rem;line-height:1.45;margin:8px auto;max-width:620px}.yring{--p:0deg;width:120px;height:120px;border-radius:50%;margin:10px auto 0;background:conic-gradient(#2f6b4f var(--p),#e8dfcc 0);display:flex;align-items:center;justify-content:center}.yring span{width:92px;height:92px;border-radius:50%;background:#fffdf8;display:flex;align-items:center;justify-content:center;font-size:2.2rem;font-weight:800;color:#2f6b4f}
 .apptl{margin-top:8px;font-weight:800;font-size:1.15rem;color:#7a2e2e}.apptl .tm{color:#5b6475;font-weight:700}
 .exlayer.memx{background:var(--bg,#f7f2e8)!important;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px}
 .mem-in{max-width:760px;width:100%}.memx .ptitle{font-family:var(--serif,serif);font-size:2.3rem;color:var(--ink);margin-bottom:8px}.qa .btn{min-width:84px}.mem-row,.mem-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:20px 0}
@@ -626,8 +627,9 @@ const GAMES=[
  {t:'Left Right Center',d:'Roll the dice and pass the chips',ic:'🎲',fn:()=>lrc()},
  {t:'Whodunit',d:'Listen to the clues and solve the case',ic:'🕵️',fn:()=>whodunit()},
  {t:'Bunco',d:'Roll the dice with a partner. Shout Bunco!',ic:'🎲',fn:()=>bunco()},
+ {t:'Chair Yoga',d:'Gentle stretches you do sitting down, with soft music',ic:'🧘',fn:()=>chairYoga()},
 ];
-const APP_VERSION='12.2',APP_DATE='November 27, 2026';
+const APP_VERSION='12.3',APP_DATE='November 27, 2026';
 let homeTab='today';
 function home(tab){if(typeof tab==='string')homeTab=tab;stopTimers();inGame=false;document.querySelectorAll('.ov').forEach(o=>o.remove());if(!S.name.trim())return welcome();app.innerHTML='';
   const hr=new Date().getHours();const g=hr<12?'Good morning':hr<17?'Good afternoon':'Good evening';
@@ -2820,6 +2822,45 @@ function bookPlay(b){bookStopAll(true);const p=bkGet(b.id)||{ti:0,pos:0};let ti=
 function lauLife(){return [`I baked chocolate chip cookies this morning. I wish I could pass you one through the screen, ${N()}!`, `My kitchen smells like cinnamon today. I’m baking an apple pie!`, `There’s nothing better than a warm cookie and a good book. Don’t you agree, ${N()}?`, `I’m reading a good book right now. I can’t put it down!`, `Megan and I spent the day together. She sends her love, ${N()}!`, `Megan and I had a nice lunch today. We talked about you, ${N()}!`, `Little Carter is growing so fast. I can’t keep up with him!`, `Dawson gives the best hugs. I’m sending one your way, ${N()}!`, `Nelsito and Remy keep me on my toes. Those two are something else!`, `The grandkids keep me busy, but I always make time for you, ${N()}!`, `I love you, ${N()}. Thanks for spending time with me today.`]}
 function lauChat(force){if(!force&&(!isDoris()||!S.speak||S.lauChat===false||inGame||Date.now()<quietUntil||document.querySelector('.ov,.exlayer,.splash')||Date.now()-store.get('lauChatAt',0)<3*3600e3||Math.random()<.4))return;
   store.set('lauChatAt',Date.now());const L=lauLife(),i=store.get('lauChatI',Math.floor(Math.random()*L.length));store.set('lauChatI',i+1);sayParts(L[i%L.length])}
+/* ---------- Chair yoga: gentle seated stretches with Laurie and soft music ---------- */
+const YOGA=[
+ {ic:'🪑',t:'Sit tall',s:30,say:'Sit tall near the front of a sturdy chair, with your feet flat on the floor. Rest your hands on your lap. Move gently, and stop if anything hurts or you feel dizzy.'},
+ {ic:'🌬️',t:'Slow breaths',s:40,say:'Breathe in slowly through your nose, and let it out gently through your mouth. Nice and easy.'},
+ {ic:'🙆',t:'Neck tilt, right',s:20,say:'Tip your right ear toward your right shoulder. Just a little. Feel the gentle stretch.'},
+ {ic:'🙆',t:'Neck tilt, left',s:20,say:'Now tip your left ear toward your left shoulder. Slow and easy.'},
+ {ic:'🔄',t:'Shoulder rolls',s:30,say:'Roll your shoulders up, back and down. Big slow circles.'},
+ {ic:'🐈',t:'Cat and cow',s:40,say:'Hands on your knees. Breathe in and lift your chest. Breathe out and round your back. Slowly, back and forth.'},
+ {ic:'🙋',t:'Side reach, right',s:20,say:'Reach your right arm up and lean a little to the left. Keep breathing.'},
+ {ic:'🙋',t:'Side reach, left',s:20,say:'Now reach your left arm up and lean a little to the right.'},
+ {ic:'↪️',t:'Gentle twist, right',s:20,say:'Hold the right side of the chair and turn gently to the right. Only as far as feels good.'},
+ {ic:'↩️',t:'Gentle twist, left',s:20,say:'Now hold the left side and turn gently to the left.'},
+ {ic:'✋',t:'Wrists and fingers',s:30,say:'Circle your wrists. Then open and close your hands, like you are sprinkling sugar on cookies.'},
+ {ic:'🦶',t:'Ankle circles',s:30,say:'Lift one foot a little and draw circles with your toes. Then switch feet.'},
+ {ic:'👣',t:'Toe taps',s:30,say:'Tap your toes, then your heels, like you are dancing to your favorite song.'},
+ {ic:'🙏',t:'Rest and breathe',s:40,say:'Hands on your heart. Close your eyes if you like. Three slow breaths. You did beautifully.'}];
+let yogaMus=null;
+function yogaMusic(on){try{if(!on){if(yogaMus){yogaMus.stop();yogaMus=null}return}if(yogaMus)return;
+  const ctx=new (window.AudioContext||window.webkitAudioContext)();ctx.resume&&ctx.resume();const out=ctx.createGain();out.gain.value=.05;out.connect(ctx.destination);
+  const CH=[[261.6,329.6,392],[220,261.6,329.6],[174.6,220,261.6],[196,246.9,293.7]];let k=0,alive=true;
+  const play=()=>{if(!alive)return;const t=ctx.currentTime;CH[k++%CH.length].forEach((f,j)=>{const o=ctx.createOscillator(),g=ctx.createGain();o.type=j?'sine':'triangle';o.frequency.value=f/(j?1:2);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.35,t+2.5);g.gain.linearRampToValueAtTime(.3,t+6);g.gain.linearRampToValueAtTime(0,t+8.5);o.connect(g);g.connect(out);o.start(t);o.stop(t+8.6)})};
+  play();const iv=setInterval(play,8000);yogaMus={stop:()=>{alive=false;clearInterval(iv);try{out.gain.linearRampToValueAtTime(0,ctx.currentTime+1);setTimeout(()=>ctx.close(),1200)}catch(e){}}}}catch(e){}}
+function chairYoga(){stopSay();inGame=true;let i=0,left=0,paused=false,tm=null;const music=store.get('yogaMusic',true);
+  const L=h('div',{class:'exlayer memx yogax'}),box=h('div',{class:'mem-in',style:'max-width:760px'});L.append(box);document.body.append(L);
+  const step=h('div',{class:'muted',style:'font-size:1.1rem'}),ic=h('div',{class:'yic'}),ti=h('div',{class:'ptitle',style:'margin:4px 0'}),tx=h('p',{class:'ytx'}),
+    ring=h('div',{class:'yring'},h('span')),pp=h('button',{class:'btn alt bmid',onclick:()=>{beep('tap');paused=!paused;pp.textContent=paused?'▶ Keep going':'⏸ Pause';if(paused)stopSay()}},'⏸ Pause'),
+    mb=h('button',{class:'btn alt bmid',onclick:()=>{const on=!yogaMus;yogaMusic(on);store.set('yogaMusic',on);mb.textContent=on?'🎵 Music on':'🔇 Music off'}},music?'🎵 Music on':'🔇 Music off');
+  const close=()=>{clearInterval(tm);yogaMusic(false);stopSay();L.remove();inGame=false};
+  box.append(step,ic,ti,tx,ring,h('div',{class:'row',style:'justify-content:center;flex-wrap:wrap;gap:10px;margin-top:12px'},pp,h('button',{class:'btn alt bmid',onclick:()=>{beep('tap');stopSay();go(i+1)}},'Next ⏭'),mb),
+    h('button',{class:'btn alt',style:'margin-top:12px;min-height:56px;font-size:1.15rem',onclick:close},'✖ Stop'));
+  const draw=()=>{const p=YOGA[i];ring.firstChild.textContent=left;ring.style.setProperty('--p',(1-left/p.s)*360+'deg')};
+  function go(n){i=n;if(i>=YOGA.length){clearInterval(tm);statAdd('yoga');beep('good');box.innerHTML='';
+      box.append(h('div',{style:'font-size:5rem'},'🌟'),h('div',{class:'ptitle'},`Wonderful, ${N()}! You finished chair yoga.`),h('p',{class:'ytx'},'Have a sip of water. Your body thanks you!'),
+        h('button',{class:'btn good',style:'min-height:72px;font-size:1.4rem;padding:10px 40px',onclick:close},'✔ Done'));
+      sayParts(`Wonderful, ${N()}! You finished chair yoga.`,'Have a sip of water. Your body thanks you!');setTimeout(()=>yogaMusic(false),9000);return}
+    const p=YOGA[i];left=p.s;step.textContent=`Stretch ${i+1} of ${YOGA.length}`;ic.textContent=p.ic;ti.textContent=p.t;tx.textContent=p.say;draw();sayParts(p.say)}
+  tm=setInterval(()=>{if(paused||!L.isConnected)return;left--;if(left<=0){beep('tap');go(i+1)}else draw()},1000);
+  if(music)yogaMusic(true);sayParts(`Let’s do some chair yoga, ${N()}!`);setTimeout(()=>{if(L.isConnected&&i===0)go(0)},S.speak?3500:300);
+  ti.textContent='🧘 Chair Yoga';tx.textContent='Getting ready…';ic.textContent='🧘'}
 let APPTS=store.get('appts',[]);
 function apptPull(){if(!LV_SITE)return;fetch(`${ME_BASE}/me-appt?${meQ()}`,{cache:'no-store'}).then(r=>r.json()).then(a=>{if(Array.isArray(a)){APPTS=a;store.set('appts',a)}}).catch(()=>{})}
 setTimeout(apptPull,4000);setInterval(apptPull,30*60e3);addEventListener('visibilitychange',()=>{if(!document.hidden)apptPull()});
