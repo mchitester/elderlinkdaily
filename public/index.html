@@ -627,7 +627,7 @@ const GAMES=[
  {t:'Whodunit',d:'Listen to the clues and solve the case',ic:'🕵️',fn:()=>whodunit()},
  {t:'Bunco',d:'Roll the dice with a partner. Shout Bunco!',ic:'🎲',fn:()=>bunco()},
 ];
-const APP_VERSION='12.1',APP_DATE='November 27, 2026';
+const APP_VERSION='12.2',APP_DATE='November 27, 2026';
 let homeTab='today';
 function home(tab){if(typeof tab==='string')homeTab=tab;stopTimers();inGame=false;document.querySelectorAll('.ov').forEach(o=>o.remove());if(!S.name.trim())return welcome();app.innerHTML='';
   const hr=new Date().getHours();const g=hr<12?'Good morning':hr<17?'Good afternoon':'Good evening';
@@ -2873,8 +2873,8 @@ function facUpload(){const inp=h('input',{type:'file',accept:'image/*',style:'di
   inp.onchange=async()=>{const f=inp.files[0];if(!f)return;msg.textContent='Uploading…';try{const img=await createImageBitmap(f);const sc=Math.min(1,2000/Math.max(img.width,img.height));
       const c=document.createElement('canvas');c.width=img.width*sc;c.height=img.height*sc;c.getContext('2d').drawImage(img,0,0,c.width,c.height);
       const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.82));ensureHousehold();
-      const r=await fetch(`${FAC_BASE}/fac-photo?f=${S.facility}&m=${ym()}&h=${store.get('household','')}&hk=${encodeURIComponent(store.get('hhKey',''))}`,{method:'POST',headers:{'Content-Type':'image/jpeg'},body:blob}).then(r=>r.json());
-      msg.textContent=r.ok?'✔ Thanks! Everyone at this community can see it now. The activities will be typed in soon so the app can give reminders.':'That didn’t work. Try again.';facLoad()}catch(e){msg.textContent='That didn’t work. Try again.'}};
+      if(!blob)throw new Error('photo could not be read');const r=await fetch(`${FAC_BASE}/fac-photo?f=${S.facility}&m=${ym()}&h=${store.get('household','')}&hk=${encodeURIComponent(store.get('hhKey',''))}`,{method:'POST',headers:{'Content-Type':'image/jpeg'},body:blob}).then(r=>r.json());
+      msg.textContent=r.ok?'✔ Thanks! Everyone at this community can see it now. The activities will be typed in soon so the app can give reminders.':r.why==='size'?'That photo is too small or too big. Try taking it again.':'That didn’t work ('+(r.why||'error')+'). Try again.';facLoad()}catch(e){msg.textContent='That didn’t work ('+String(e&&e.message||e).slice(0,40)+'). Try again.'}};
   return h('div',{class:'field'},inp,h('button',{class:'btn alt',onclick:()=>{if(!S.facility){msg.textContent='Pick the community first.';return}inp.click()}},'📷 Upload this month’s activity calendar'),msg)}
 
 /* ---------- question & stretch breaks ---------- */

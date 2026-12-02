@@ -296,7 +296,8 @@ async function facRoute(request, env, url) {
   if (p === '/fac-ukey' && admin) { await env.VOICE.put('facuk:' + f, await sha(url.searchParams.get('u') || '')); return J({ ok: true }); }
   if (p === '/fac-info') { const uk = await env.VOICE.get('facuk:' + f); if (!uk || uk !== await sha(url.searchParams.get('u') || '')) return J({ ok: false }, 403); const fl = (await facList(env)).find(x => x.id === f); return J({ ok: true, name: fl ? fl.name : f }); }
   const upOk = (p === '/fac-photo') && f && (await env.VOICE.get('facuk:' + f)) === await sha(url.searchParams.get('u') || 'x');
-  if (!admin && !upOk && !await hhCheck(env, hh, url.searchParams.get('hk') || '')) return J({ ok: false }, 403);
+  const mainOk = !hh && /^https:\/\/(www\.)?elderlinkdaily\.com/.test(request.headers.get('Referer') || request.headers.get('Origin') || '');
+  if (!admin && !upOk && !mainOk && !await hhCheck(env, hh, url.searchParams.get('hk') || '')) return J({ ok: false, why: 'auth' }, 403);
   if (p === '/fac-add' && request.method === 'POST') {
     const name = (url.searchParams.get('name') || '').trim().slice(0, 60), city = (url.searchParams.get('city') || '').trim().slice(0, 40);
     if (name.length < 3) return J({ ok: false }, 400);
