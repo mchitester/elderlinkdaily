@@ -218,6 +218,7 @@ async function adminPage(env, url) {
   await Promise.all(hs.map(async o => { if (o.h === 'main') return; const nm = o.rep && o.rep.name;
     if (nm) { o.nmRec = 0; for (const [v, pu] of NAME_V) if (await env.VOICE.get('rec:' + await sha(norm(nameText(v, pu, nm))))) o.nmRec++; } o.vu = Number(await env.VOICE.get('vu:' + o.h + ':' + monK) || 0); const l = await env.VOICE.get('vlim:' + o.h); o.vlim = l == null || l === '' ? HH_MONTH_CAP : Number(l); }));
   const fq = (await env.VOICE.get('facq', 'json')) || [];
+  const jr = ((await env.VOICE.get('joinreq', 'json')) || []).slice().reverse();
   const a = esc(url.searchParams.get('a'));
   const card = o => {
     const r = o.rep || {}, cfg = r.cfg || {};
@@ -239,7 +240,7 @@ async function adminPage(env, url) {
 h2{margin:0;font-size:1.2rem}.u{color:#888;font-size:.85rem}.pend{background:#fff6dc;padding:8px;border-radius:8px;font-size:.85rem;word-break:break-all}summary{cursor:pointer;font-weight:700;margin:8px 0}
 .f{display:block;margin:8px 0}.f span{display:block;font-size:.85rem;font-weight:600;margin-bottom:2px}.f input,.f select{width:100%;box-sizing:border-box;padding:10px;border:1px solid #d8cdb4;border-radius:10px;font-size:1rem}
 button{background:#2e6b47;color:#fff;border:0;border-radius:12px;padding:12px 18px;font-size:1rem;font-weight:700;margin-top:8px}</style></head><body>
-<h1>🛠️ Elder Link Admin</h1>${(fq.length?`<section><h2>🗓️ Calendars waiting to be typed in</h2>${fq.map(x=>`<p>${esc(x.f)} · ${esc(x.m)} · <a href="/fac-photo?f=${esc(x.f)}&m=${esc(x.m)}" target="_blank">view photo</a></p>`).join('')}<p class="u">Ask Claude to type these in. Until then, users of that community can view the photo in the app.</p></section>`:'')}<p class="u">Every iPad using the app. Changes you send are applied the next time that iPad has the app open.</p>${hs.map(card).join('')}
+<h1>🛠️ Elder Link Admin</h1>${jr.length ? `<section><h2>🏡 Communities asking to join (${jr.length})</h2>${jr.map(x => `<p><b>${esc(x.community)}</b>${x.city ? ', ' + esc(x.city) : ''} · ${esc(x.contact)}${x.phone ? ' · ' + esc(x.phone) : ''}${x.email ? ' · ' + esc(x.email) : ''}<br><small class="u">${esc(new Date(x.at).toLocaleDateString('en-US', { timeZone: 'America/New_York' }))}${x.note ? ' · ' + esc(x.note) : ''}</small></p>`).join('')}</section>` : ''}${(fq.length?`<section><h2>🗓️ Calendars waiting to be typed in</h2>${fq.map(x=>`<p>${esc(x.f)} · ${esc(x.m)} · <a href="/fac-photo?f=${esc(x.f)}&m=${esc(x.m)}" target="_blank">view photo</a></p>`).join('')}<p class="u">Ask Claude to type these in. Until then, users of that community can view the photo in the app.</p></section>`:'')}<p class="u">Every iPad using the app. Changes you send are applied the next time that iPad has the app open.</p>${hs.map(card).join('')}
 <script>document.querySelectorAll('form').forEach(f=>f.onsubmit=async e=>{e.preventDefault();const set={};
 f.querySelectorAll('input,select').forEach(i=>{const v=i.value.trim();if(i.name==='adminPin'&&v==='-'){set.adminPin='';return}if(v==='')return;const t=i.dataset.type;
  set[i.name]=i.tagName==='SELECT'?v==='true':t==='number'?Number(v):t==='list'?v.split(',').map(x=>x.trim()).filter(Boolean):v});
@@ -698,6 +699,12 @@ export default {
     if (url.pathname === '/rec' && request.method === 'DELETE') { const pre = await recAuth(env, url); if (!pre) return new Response('forbidden', { status: 403 }); await env.VOICE.delete(pre + await sha(norm(url.searchParams.get('t') || ''))); return J({ ok: true }); }
     if (url.pathname === '/rec-list') return recList(env, url);
     if (url.pathname === '/rec-names') return recNames(env, url);
+    if (url.pathname === '/join' && request.method === 'POST') {
+      const b = JSON.parse(await request.text()); const c = k => String(b[k] || '').trim().slice(0, 300);
+      if (!c('community') || !c('contact')) return J({ ok: false }, 400);
+      const l = (await env.VOICE.get('joinreq', 'json')) || []; l.push({ at: Date.now(), community: c('community'), city: c('city'), contact: c('contact'), phone: c('phone'), email: c('email'), note: c('note') });
+      await env.VOICE.put('joinreq', JSON.stringify(l.slice(-200))); return J({ ok: true });
+    }
     if (url.pathname === '/admin-cuts') return cutsBackfill(env, url);
     if (url.pathname === '/rec-get') { if (await sha(url.searchParams.get('k') || '') !== LAURIE_HASH) return new Response('forbidden', { status: 403 }); return recGet(env, url); }
     if (url.pathname === '/report' && request.method === 'POST') return saveReport(request, env);

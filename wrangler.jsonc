@@ -2,7 +2,7 @@
   "name": "super-violet-6c21",
   "compatibility_date": "2026-11-01",
   "main": "src/index.js",
-  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/vc/*", "/music/*", "/tts", "/report", "/family", "/rec", "/rec-list", "/rec-get", "/voice-new", "/admin", "/admin-push", "/cfg", "/fac-list", "/fac-events", "/fac-photo", "/fac-add", "/fac-events-set", "/face", "/fac-ukey", "/fac-info", "/local", "/fac-rotm", "/fac-nl-set", "/fac-rotm-set", "/fam-msg", "/fam-sub", "/fam-ics", "/fam-test", "/fam-twilio", "/fam-smstest", "/fam-tfcheck", "/fam-turn", "/fam-appt", "/fam-cal", "/fam-memo", "/me-appt", "/me-feel", "/me-memo", "/rec-names", "/admin-cuts", "/rkapi/*"] },
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/vc/*", "/music/*", "/tts", "/report", "/family", "/rec", "/rec-list", "/rec-get", "/voice-new", "/admin", "/admin-push", "/cfg", "/fac-list", "/fac-events", "/fac-photo", "/fac-add", "/fac-events-set", "/face", "/fac-ukey", "/fac-info", "/local", "/fac-rotm", "/fac-nl-set", "/fac-rotm-set", "/fam-msg", "/fam-sub", "/fam-ics", "/fam-test", "/fam-twilio", "/fam-smstest", "/fam-tfcheck", "/fam-turn", "/fam-appt", "/fam-cal", "/fam-memo", "/me-appt", "/me-feel", "/me-memo", "/rec-names", "/join", "/admin-cuts", "/rkapi/*"] },
   "kv_namespaces": [{ "binding": "VOICE", "id": "f03ff833d2614ac188b7a0fb5d194a24" }],
   "durable_objects": { "bindings": [{ "name": "RK", "class_name": "RkRoom" }, { "name": "VC", "class_name": "VcRoom" }] },
   "migrations": [{ "tag": "rk1", "new_sqlite_classes": ["RkRoom"] }, { "tag": "vc1", "new_sqlite_classes": ["VcRoom"] }],
