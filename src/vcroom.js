@@ -70,7 +70,9 @@ export async function vcRoute(request, env, url, helpers) {
     const room = String(b.room || '').replace(/[^a-z0-9-]/gi, '').slice(0, 60), from = String(b.from || '').slice(0, 30);
     if (room.length < 10 || !from) return J({ ok: false }, 400);
     const to = Array.isArray(b.to) ? b.to.map(x => String(x).slice(0, 30)).slice(0, 8) : [];
-    const ring = { room, from, to, at: Date.now(), id: Math.random().toString(36).slice(2, 9) };
+    let allTo = to;
+    if (out) { const prev = await env.VOICE.get('vcring:' + hh + ':out', 'json'); if (prev && prev.room === room) allTo = [...new Set([...(prev.to || []), ...to])].slice(0, 12); }
+    const ring = { room, from, to: allTo, at: Date.now(), id: Math.random().toString(36).slice(2, 9) };
     await env.VOICE.put('vcring:' + hh + ':' + (out ? 'out' : 'in'), JSON.stringify(ring), { expirationTtl: 300 });
     let texted = 0;
     if (out && helpers && helpers.textByName && to.length) for (const n of to) if (await helpers.textByName(env, hh, n, `${from} is calling you on video! Tap to join: https://elderlinkdaily.com/call/?room=${room}&name=${encodeURIComponent(n)}`)) texted++;

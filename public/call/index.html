@@ -24,13 +24,20 @@
 .dot{display:inline-block;animation:b 1.2s infinite}.dot:nth-child(2){animation-delay:.2s}.dot:nth-child(3){animation-delay:.4s}@keyframes b{50%{opacity:.2}}
 </style></head><body>
 <div id="grid"></div><div id="wait"></div><div id="me" style="display:none"><video muted playsinline autoplay></video><div class="nm">You</div></div>
-<div id="bar"><button id="mic">🎤 Mute</button><button id="cam">📷 Camera off</button><button class="end" id="end">📞 Hang up</button></div>
+<div id="bar"><button id="mic">🎤 Mute</button><button id="cam">📷 Camera off</button><button id="add" style="display:none">➕ Add someone</button><button class="end" id="end">📞 Hang up</button></div><div id="addbox" style="display:none;position:fixed;inset:0;background:#1b2238ee;z-index:50;align-items:center;justify-content:center;flex-direction:column;gap:12px;padding:20px"></div>
 <div id="start"></div>
 <script src="/vc.js"></script>
 <script>
 const Q=new URLSearchParams(location.search),APP=!!Q.get('app'),ROOM=Q.get('room')||'',TO=(Q.get('to')||'').split(',').filter(Boolean),H=Q.get('h')||'';
 let NAME=Q.get('name')||localStorage.getItem('famFrom')||'';
 const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const PPL=(Q.get('ppl')||'').split(',').filter(Boolean),invited=new Set(TO);
+function addUI(){const b=$('add'),box=$('addbox');if(!APP||!PPL.length)return;b.style.display='';
+  b.onclick=()=>{box.innerHTML='<div style="color:#fff;font-size:1.7rem;font-weight:800">Who should join?</div>';const inCall=new Set((window.VC&&VC.peers||[]).map(p=>String(p.name||'').toLowerCase().split(' ')[0]));
+    PPL.forEach(n=>{const x=document.createElement('button');const here=inCall.has(n.toLowerCase());x.textContent=(here?'✔ ':invited.has(n)?'📞 ':'➕ ')+n+(here?' (here)':invited.has(n)?' (ringing)':'');x.disabled=here;x.style.cssText='min-width:240px;min-height:76px;font-size:1.5rem;font-weight:800;border-radius:18px;border:0';
+      x.onclick=()=>{invited.add(n);fetch('/vc/ring?h='+encodeURIComponent(H),{method:'POST',body:JSON.stringify({room:ROOM,from:NAME,to:[n],fromApp:true})}).catch(()=>{});box.style.display='none'};box.append(x)});
+    const cl=document.createElement('button');cl.textContent='Cancel';cl.style.cssText='min-width:180px;min-height:60px;font-size:1.2rem;border-radius:16px;border:0';cl.onclick=()=>box.style.display='none';box.append(cl);box.style.display='flex'}}
+addUI();
 function startScreen(){const s=$('start');
   if(!ROOM){s.innerHTML='<div style="font-size:1.6rem">This call link is missing its room.</div>';return}
   s.innerHTML=`<div style="font-size:4rem">📹</div><div style="font-size:1.8rem;font-weight:800">Join the video call</div>${NAME?'':'<input id="nm" placeholder="Your name">'}<button id="go">📹 Join now</button><div style="opacity:.75">Tap “Allow” if it asks for the camera and microphone.</div>`;

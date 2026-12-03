@@ -629,7 +629,7 @@ const GAMES=[
  {t:'Bunco',d:'Roll the dice with a partner. Shout Bunco!',ic:'🎲',fn:()=>bunco()},
  {t:'Chair Yoga',d:'Gentle stretches you do sitting down, with soft music',ic:'🧘',fn:()=>chairYoga()},
 ];
-const APP_VERSION='12.3',APP_DATE='November 27, 2026';
+const APP_VERSION='12.4',APP_DATE='November 27, 2026';
 let homeTab='today';
 function home(tab){if(typeof tab==='string')homeTab=tab;stopTimers();inGame=false;document.querySelectorAll('.ov').forEach(o=>o.remove());if(!S.name.trim())return welcome();app.innerHTML='';
   const hr=new Date().getHours();const g=hr<12?'Good morning':hr<17?'Good afternoon':'Good evening';
@@ -1527,16 +1527,21 @@ function rkOpen(code){stopSay();inGame=true;const L=h('div',{class:'exlayer',sty
   window.rkClose=()=>{L.remove();inGame=false;rkMine(()=>home('play'))};statAdd('rummikub')}
 /* ---------- video calls ---------- */
 function vcPeople(){return isDoris()?SONS.slice():(S.callers||[]).map(x=>String(x||'').trim().split(/[ (]/)[0]).filter(Boolean)}
-function vcPick(){beep('tap');const L=h('div',{class:'exlayer memx',style:'align-items:flex-start;overflow-y:auto'});const box=h('div',{class:'mem-in',style:'max-width:760px;text-align:center'});L.append(box);document.body.append(L);
-  const picked=new Set(),ppl=vcPeople();const draw=()=>{box.innerHTML='';
-    box.append(h('div',{class:'ptitle'},`📹 Who would you like to see, ${N()}?`),
-      h('div',{style:'display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:12px 0'},...ppl.map(n=>{const on=picked.has(n);return h('button',{style:`min-height:70px;min-width:140px;border-radius:16px;font-size:1.4rem;font-weight:800;border:3px solid ${on?'#2f6b4f':'#c9bfae'};background:${on?'#e3f1e8':'#fff'}`,onclick:()=>{beep('tap');on?picked.delete(n):picked.add(n);draw()}},`${on?'☑':'☐'} ${n}`)}),
-        ppl.length>1?h('button',{style:'min-height:70px;padding:0 20px;border-radius:16px;font-size:1.3rem;font-weight:800;border:3px solid #c9bfae;background:#fff',onclick:()=>{ppl.forEach(n=>picked.add(n));draw()}},'👪 Everyone'):null),
-      !ppl.length?h('div',{class:'msg'},'Ask your helper to add family names in Settings.'):null,
-      h('div',{class:'row',style:'gap:10px'},h('button',{class:'btn good',style:'min-height:74px;font-size:1.45rem;padding:0 34px',disabled:!picked.size,onclick:()=>{L.remove();vcStart([...picked])}},'📹 Call now'),h('button',{class:'btn alt',onclick:()=>{stopSay();L.remove()}},'Cancel')))};
-  draw();say(`Who would you like to see, ${N()}?`)}
+function vcPick(){beep('tap');const L=h('div',{class:'exlayer memx',style:'align-items:flex-start;overflow-y:auto'});const box=h('div',{class:'mem-in',style:'max-width:820px;text-align:center'});L.append(box);document.body.append(L);
+  const ppl=vcPeople();let multi=false;const picked=new Set();const call=to=>{beep('good');stopSay();L.remove();vcStart(to)};
+  const pb=(lab,on,fn,big)=>h('button',{style:`min-height:${big?96:86}px;min-width:${big?260:170}px;border-radius:20px;font-size:${big?1.7:1.55}rem;font-weight:800;border:3px solid ${on?'#2f6b4f':'#c9bfae'};background:${on?'#e3f1e8':'#fff'};color:#1b2a4a`,onclick:fn},lab);
+  const draw=()=>{box.innerHTML='';
+    box.append(h('div',{class:'ptitle'},multi?'Tap everyone to invite, then Call':`📹 Tap who you’d like to see, ${N()}`),
+      !ppl.length?h('div',{class:'msg'},'Ask your helper to add family names in Settings.'):h('div',{style:'display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin:14px 0'},
+        ...(ppl.length>1&&!multi?[pb('👪 Call everyone',true,()=>call(ppl.slice()),true)]:[]),
+        ...ppl.map(n=>multi?pb(`${picked.has(n)?'☑':'☐'} ${n}`,picked.has(n),()=>{beep('tap');picked.has(n)?picked.delete(n):picked.add(n);draw()}):pb(`📹 ${n}`,false,()=>call([n])))),
+      h('div',{class:'row',style:'gap:10px;justify-content:center;flex-wrap:wrap'},
+        multi?h('button',{class:'btn good',style:'min-height:74px;font-size:1.45rem;padding:0 34px',disabled:!picked.size,onclick:()=>call([...picked])},'📹 Call now'):null,
+        ppl.length>2?h('button',{class:'btn alt',onclick:()=>{beep('tap');multi=!multi;picked.clear();draw()}},multi?'‹ Back':'➕ Pick a few'):null,
+        h('button',{class:'btn alt',onclick:()=>{stopSay();L.remove()}},'Cancel')))};
+  draw();sayParts(`Who would you like to see, ${N()}?`)}
 function vcOpen(room,to){stopSay();inGame=true;const L=h('div',{class:'exlayer',style:'padding:0;background:#1b2238;display:block;z-index:9999'});
-  const f=h('iframe',{src:`/call/?room=${room}&name=${encodeURIComponent(N())}&app=1&auto=1&h=${rkHH()}${to?'&to='+encodeURIComponent(to.join(',')):''}`,allow:'camera; microphone; autoplay',style:'border:0;width:100%;height:100%;display:block'});f.setAttribute('allow','camera; microphone; autoplay');
+  const f=h('iframe',{src:`/call/?room=${room}&name=${encodeURIComponent(N())}&app=1&auto=1&h=${rkHH()}${to?'&to='+encodeURIComponent(to.join(',')):''}&ppl=${encodeURIComponent(vcPeople().join(','))}`,allow:'camera; microphone; autoplay',style:'border:0;width:100%;height:100%;display:block'});f.setAttribute('allow','camera; microphone; autoplay');
   L.append(f);document.body.append(L);statAdd('calls');
   const onMsg=e=>{if(e.data&&e.data.vc==='hangup'){window.removeEventListener('message',onMsg);L.remove();inGame=false;home()}};window.addEventListener('message',onMsg)}
 function vcStart(to){const room='call-'+Math.random().toString(36).slice(2,8)+Math.random().toString(36).slice(2,8);
@@ -2861,6 +2866,23 @@ function chairYoga(){stopSay();inGame=true;let i=0,left=0,paused=false,tm=null;c
   tm=setInterval(()=>{if(paused||!L.isConnected)return;left--;if(left<=0){beep('tap');go(i+1)}else draw()},1000);
   if(music)yogaMusic(true);sayParts(`Let’s do some chair yoga, ${N()}!`);setTimeout(()=>{if(L.isConnected&&i===0)go(0)},S.speak?3500:300);
   ti.textContent='🧘 Chair Yoga';tx.textContent='Getting ready…';ic.textContent='🧘'}
+/* ---------- Stay fresh: never leave a senior stuck on a frozen or confusing screen ---------- */
+let lastTouch=Date.now(),hiddenAt=0,errLog=[];
+['pointerdown','keydown','touchstart'].forEach(ev=>addEventListener(ev,()=>{lastTouch=Date.now()},{passive:true,capture:true}));
+const busyNow=()=>!!(document.querySelector('.exlayer iframe')||(bookA&&!bookA.paused)||yogaMus||document.querySelector('.yogax'));
+function freshStart(why){try{store.set('freshWhy',why+' '+new Date().toISOString())}catch(e){}location.reload()}
+function oops(){const now=Date.now();errLog=errLog.filter(t=>now-t<120e3);errLog.push(now);
+  if(errLog.length>=3&&!busyNow()&&!document.querySelector('.oopsx')){const L=h('div',{class:'exlayer memx oopsx'},h('div',{class:'mem-in'},h('div',{style:'font-size:4rem'},'🌷'),h('div',{class:'ptitle'},'Let’s start fresh!'),h('p',{style:'font-size:1.3rem'},'One moment…')));document.body.append(L);setTimeout(()=>freshStart('errors'),2500)}}
+addEventListener('error',oops);addEventListener('unhandledrejection',oops);
+// tidy up after a long quiet spell: close leftover pop-ups and go back to Today
+setInterval(()=>{if(document.hidden||busyNow())return;const idle=Date.now()-lastTouch;
+  if(idle>25*60e3&&(document.querySelector('.ov,.exlayer')||homeTab!=='today'||inGame)){stopSay();document.querySelectorAll('.ov,.exlayer').forEach(o=>o.remove());inGame=false;lastTouch=Date.now()-20*60e3;home('today')}
+  const hr=new Date().getHours();if(hr===3&&idle>60*60e3&&store.get('nightFresh','')!==today()){store.set('nightFresh',today());freshStart('nightly')}},60e3);
+// if the screen stalls (the page stops responding for a while), reload it
+let beatAt=Date.now(),stalls=0;setInterval(()=>{const now=Date.now(),gap=now-beatAt;beatAt=now;if(document.hidden){stalls=0;return}
+  if(gap>20e3&&!busyNow()){if(++stalls>=2)freshStart('stall')}else stalls=0},5e3);
+// after the iPad has been asleep a long time, wake up fresh (and pick up any app updates)
+document.addEventListener('visibilitychange',()=>{if(document.hidden){hiddenAt=Date.now();return}if(hiddenAt&&Date.now()-hiddenAt>30*60e3&&!busyNow())freshStart('wake');hiddenAt=0});
 let APPTS=store.get('appts',[]);
 function apptPull(){if(!LV_SITE)return;fetch(`${ME_BASE}/me-appt?${meQ()}`,{cache:'no-store'}).then(r=>r.json()).then(a=>{if(Array.isArray(a)){APPTS=a;store.set('appts',a)}}).catch(()=>{})}
 setTimeout(apptPull,4000);setInterval(apptPull,30*60e3);addEventListener('visibilitychange',()=>{if(!document.hidden)apptPull()});
