@@ -410,7 +410,8 @@ h1,h2,h3,.hi,.mbox .big,.top h1,.gtile b{font-family:var(--serif);letter-spacing
 .bbig{min-height:90px;min-width:220px;font-size:1.7rem}.bmid{min-height:72px;font-size:1.2rem}.bstill{position:absolute;inset:0;background:#fffdf8f2;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:inherit;z-index:3}.bookx .mem-in{position:relative}.exlayer.memx:has(.bookg){overflow-y:auto;align-items:flex-start}
 .yic{font-size:5.5rem;line-height:1.1;margin-top:6px}.ytx{font-size:1.45rem;line-height:1.45;margin:8px auto;max-width:620px}.yring{--p:0deg;width:120px;height:120px;border-radius:50%;margin:10px auto 0;background:conic-gradient(#2f6b4f var(--p),#e8dfcc 0);display:flex;align-items:center;justify-content:center}.yring span{width:92px;height:92px;border-radius:50%;background:#fffdf8;display:flex;align-items:center;justify-content:center;font-size:2.2rem;font-weight:800;color:#2f6b4f}
 .exlayer.memox{overflow-y:auto;align-items:flex-start}.memov{width:min(62vw,300px,42vh);aspect-ratio:3/4;object-fit:cover;border-radius:20px;background:#1b2238;box-shadow:0 0 0 4px #fffdf8,0 0 0 7px var(--gold,#b8892f);margin:8px auto;display:block;transform:scaleX(-1)}.memov[controls]{transform:none}
-.vcfab{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:max(96px,calc(env(safe-area-inset-bottom) + 90px));z-index:48;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;width:86px;height:86px;border-radius:50%;border:4px solid #fffdf8;background:#2f6b4f;color:#fff;box-shadow:0 8px 22px rgba(27,42,74,.35);font:inherit}.vcfab span{font-size:2rem;line-height:1}.vcfab b{font-size:1rem}
+.navbar{position:fixed;left:0;right:0;bottom:0;z-index:48;display:flex;gap:8px;justify-content:center;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:linear-gradient(#f7f2e800,#f7f2e8 22%);pointer-events:none}.navbar .nb{pointer-events:auto;flex:1;max-width:150px;min-height:72px;border-radius:18px;border:2px solid #d8cdb4;background:#fffdf8;color:#1b2a4a;font:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-shadow:0 4px 12px rgba(27,42,74,.12)}.navbar .nb span{font-size:1.7rem;line-height:1}.navbar .nb b{font-size:1.05rem}.navbar .nb.call{background:#2f6b4f;color:#fff;border-color:#2f6b4f}.navbar .nb:disabled{opacity:.35}
+body.hasnav #app{padding-bottom:96px}body.hasnav .exlayer{padding-bottom:110px}
 .apptl{margin-top:8px;font-weight:800;font-size:1.15rem;color:#7a2e2e}.apptl .tm{color:#5b6475;font-weight:700}
 .exlayer.memx{background:var(--bg,#f7f2e8)!important;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px}
 .mem-in{max-width:760px;width:100%}.memx .ptitle{font-family:var(--serif,serif);font-size:2.3rem;color:var(--ink);margin-bottom:8px}.qa .btn{min-width:84px}.mem-row,.mem-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:20px 0}
@@ -631,7 +632,7 @@ const GAMES=[
  {t:'Bunco',d:'Roll the dice with a partner. Shout Bunco!',ic:'🎲',fn:()=>bunco()},
  {t:'Chair Yoga',d:'Gentle stretches you do sitting down, with soft music',ic:'🧘',fn:()=>chairYoga()},
 ];
-const APP_VERSION='12.8',APP_DATE='November 27, 2026';
+const APP_VERSION='12.9',APP_DATE='November 27, 2026';
 let homeTab='today';
 function home(tab){if(typeof tab==='string')homeTab=tab;stopTimers();inGame=false;document.querySelectorAll('.ov').forEach(o=>o.remove());if(!S.name.trim())return welcome();app.innerHTML='';
   const hr=new Date().getHours();const g=hr<12?'Good morning':hr<17?'Good afternoon':'Good evening';
@@ -660,7 +661,7 @@ function home(tab){if(typeof tab==='string')homeTab=tab;stopTimers();inGame=fals
   app.append(h('div',{class:'wrap homegrid h3'},pane,
     h('div',{class:'tabbar'},TABS.map(([k,ic,t])=>h('button',{class:'tab'+(k===homeTab?' on':''),onclick:()=>go(k)},h('span',{class:'tic'},ic),t)))));
   window.scrollTo(0,0);fitHomeSoon()}
-function fitHome(){const el=document.querySelector('.homegrid');if(!el)return;el.style.transform='';el.style.marginBottom='';el.style.height='';el.style.zoom='';requestAnimationFrame(()=>{const V=window.innerHeight;
+function fitHome(){const el=document.querySelector('.homegrid');if(!el)return;el.style.transform='';el.style.marginBottom='';el.style.height='';el.style.zoom='';requestAnimationFrame(()=>{const V=window.innerHeight-(document.body.classList.contains('hasnav')?NAVH:0);
   const H=document.documentElement.scrollHeight;if(H<=V+2)return;const top=el.getBoundingClientRect().top+scrollY,eh=el.offsetHeight;const avail=V-top-(H-top-eh)-6;
   const z=Math.max(.5,Math.min(1,avail/eh));el.style.transformOrigin='top center';el.style.transform=`scale(${z.toFixed(3)})`;el.style.height=`${(eh*z).toFixed(1)}px`;
   const set=k=>{el.style.transform=`scale(${k.toFixed(3)})`;el.style.height=`${(eh*k).toFixed(1)}px`};
@@ -1558,8 +1559,28 @@ function vcCheck(){if(!LV_SITE||document.querySelector('.splash'))return;fetch(`
   clearTimeout(vcAutoT);if(+S.vcAuto>0)vcAutoT=setTimeout(()=>{if(store.get('vcSeen_'+r.id)&&document.querySelector('.ov .vcring'))answer()},+S.vcAuto*1000);
   modal(`📹 ${r.from} is calling!`,+S.vcAuto>0?`${r.from} wants to see you on video. The call starts by itself in a moment.`:`${r.from} wants to see you on video.`,[['📹 Answer',answer,'good'],['Not now',()=>{clearInterval(vcRingT);clearTimeout(vcAutoT);stopSay()},'alt']],h('div',{style:'font-size:4.5rem',class:'vcring'},'📹'))}).catch(()=>{})}
 setTimeout(vcCheck,9000);setInterval(vcCheck,12000);
-if(LV_SITE){const vf=h('button',{class:'vcfab',onclick:()=>{beep('tap');if(document.querySelector('.exlayer iframe'))return;document.querySelectorAll('.ov').forEach(o=>o.remove());try{if(bookA&&!bookA.paused)bookA.pause()}catch(e){}vcPick()}},h('span',{},'📹'),h('b',{},'Call'));document.body.append(vf);
-  setInterval(()=>{vf.style.display=document.querySelector('.exlayer iframe,.splash')||document.querySelector('.exlayer.memx .ptitle')&&/Tap who|Pick a few|Tap everyone/.test(document.querySelector('.exlayer.memx .ptitle').textContent)?'none':''},700)}
+/* ---------- Always-there navigation bar: Back · Home · Read · Next · Call ---------- */
+const NAVH=92;
+function navTopLayer(){const ls=[...document.querySelectorAll('.exlayer')].filter(x=>!x.querySelector('iframe'));return ls[ls.length-1]||null}
+const NAV_CLOSE=/^(✖|‹)?\s*(Close|Cancel|Never mind|Stop|Back|Not now|Maybe later|Ask me later|OK|Done|📚 Back to the bookshelf)\b/i;
+function navBack(){beep('tap');stopSay();const ov=[...document.querySelectorAll('.ov')].pop();if(ov){ov.remove();return}
+  const L=navTopLayer();if(L){const b=[...L.querySelectorAll('button')].find(x=>/Back to the bookshelf|‹ Back$/.test(x.textContent.trim()))||[...L.querySelectorAll('button')].reverse().find(x=>NAV_CLOSE.test(x.textContent.trim().replace(/^[^\w‹✖📚]+/,'')))||[...L.querySelectorAll('button')].reverse().find(x=>/Close|Cancel|Never mind|Stop|Back|Not now|later|Done/i.test(x.textContent));
+    if(b){b.click();if(L.isConnected&&!/bookshelf/i.test(b.textContent))L.remove()}else L.remove();if(!navTopLayer())inGame=false;return}
+  if(!document.querySelector('.homegrid')){home();return}if(homeTab!=='today')home('today')}
+function navHome(){beep('tap');stopSay();document.querySelectorAll('.ov').forEach(o=>o.remove());try{bookStopAll(true)}catch(e){}try{yogaMusic(false)}catch(e){}
+  document.querySelectorAll('.exlayer').forEach(x=>{if(!x.querySelector('iframe'))x.remove()});inGame=false;quietUntil=0;home('today')}
+function navText(){const ov=[...document.querySelectorAll('.ov')].pop(),L=navTopLayer(),root=ov||L||app;
+  const parts=[...root.querySelectorAll('.ptitle,h1,h2,h3,.hi,.title,.ytx,.bchap,.msg,.mt,.q,.question,p,li')].filter(e=>e.offsetParent!==null&&!e.closest('button')).map(e=>e.textContent.trim()).filter(Boolean);
+  return [...new Set(parts)].join('. ').replace(/[\u{1F300}-\u{1FAFF}☀-➿]/gu,'').replace(/\s+/g,' ').slice(0,420)}
+let navReading=false;
+function navRead(){beep('tap');if(navReading){stopSay();navReading=false;return}const t=navText();if(!t)return;navReading=true;voiceSay(t,{force:true,onend:()=>{navReading=false}})}
+function navNextFn(){const L=navTopLayer();if(L){const b=[...L.querySelectorAll('button')].find(x=>/^(Next|Next part)\b/.test(x.textContent.replace(/^[^\w]+/,'').trim())||/Next ⏭|Next part ⏭|Next ›/.test(x.textContent));return b&&!b.disabled?()=>b.click():null}
+  if(!document.querySelector('.homegrid')&&inGame&&typeof nextGame==='function')return ()=>nextGame();return null}
+if(true){const mk=(ic,t,fn,cls)=>h('button',{class:'nb '+(cls||''),onclick:fn},h('span',{},ic),h('b',{},t));
+  const nb=mk('‹','Back',navBack),nh=mk('🏠','Home',navHome),nr=mk('🔊','Read',navRead),nn=mk('⏭','Next',()=>{beep('tap');const f=navNextFn();if(f)f()}),nc=mk('📹','Call',()=>{beep('tap');if(document.querySelector('.exlayer iframe'))return;document.querySelectorAll('.ov').forEach(o=>o.remove());try{if(bookA&&!bookA.paused)bookA.pause()}catch(e){}vcPick()},'call');
+  const bar=h('nav',{class:'navbar'},nb,nh,nr,nn,LV_SITE?nc:null);document.body.append(bar);document.body.classList.add('hasnav');
+  setInterval(()=>{const hide=!!document.querySelector('.exlayer iframe,.splash')||!S.name;bar.style.display=hide?'none':'';document.body.classList.toggle('hasnav',!hide);
+    nn.disabled=!navNextFn();nr.querySelector('b').textContent=navReading?'Stop':'Read';nr.querySelector('span').textContent=navReading?'⏹':'🔊'},500)}
 function rkWhen(ms){const d=new Date(ms),now=new Date(),t=d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});const dd=Math.round((new Date(d.toDateString())-new Date(now.toDateString()))/864e5);
   return (dd===0?'today':dd===1?'tomorrow':d.toLocaleDateString('en-US',{weekday:'long'}))+' at '+t}
 function rkPickTime(names,cb){const L=h('div',{class:'exlayer memx',style:'align-items:flex-start;overflow-y:auto'});const box=h('div',{class:'mem-in',style:'max-width:760px;text-align:center'});L.append(box);document.body.append(L);
