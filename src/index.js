@@ -803,11 +803,14 @@ async function meRoute(request, env, url) {
     return J({ ok: true, texted });
   }
   if (p === '/me-memo' && request.method === 'POST') {
-    const buf = await request.arrayBuffer(); if (buf.byteLength < 1500 || buf.byteLength > 6e6) return J({ ok: false, why: 'size' }, 400);
+    const buf = await request.arrayBuffer(); if (buf.byteLength < 1500 || buf.byteLength > 24e6) return J({ ok: false, why: 'size' }, 400);
     const why = String(url.searchParams.get('why') || '').slice(0, 80), type = (request.headers.get('Content-Type') || 'audio/mp4').split(';')[0];
-    await env.VOICE.put('memo:' + hh + ':' + Date.now(), buf, { metadata: { at: Date.now(), why, type }, expirationTtl: 90 * 86400 });
-    const info = await famInfo(env, hh);
-    await textFamily(env, hh, `${info.name} recorded a voice note for the family${why ? ' (' + why + ')' : ''}. Open the Elder Link family page to listen.`, 'memoa:' + hh, 3600);
+    const to = String(url.searchParams.get('to') || '').split(',').map(x => x.trim().slice(0, 30)).filter(Boolean).slice(0, 16);
+    await env.VOICE.put('memo:' + hh + ':' + Date.now(), buf, { metadata: { at: Date.now(), why, type, to }, expirationTtl: 90 * 86400 });
+    const info = await famInfo(env, hh), kind = /^video\//.test(type) ? 'video message' : 'voice message';
+    const body = `${info.name} sent you a ${kind}${why ? ' (' + why + ')' : ''}! Open the Elder Link family page to watch it.`;
+    const tf = await env.VOICE.get('tfstat', 'json');
+    if (tf && tf.status === 'TWILIO_APPROVED') { if (to.length) { for (const n of to) await textByName(env, hh, n, body); } else await textFamily(env, hh, body, 'memoa:' + hh, 3600); }
     return J({ ok: true });
   }
   return J({ ok: false }, 404);
@@ -849,7 +852,7 @@ async function familyHealth(env, hh, url, first) {
   return `<section class="top" id="health"><h2>💛 How ${esc(first)} is feeling</h2>
   ${feel.length ? `<ul>${feel.map(f => `<li><span><b>${esc(dlabel(f.day))}</b> ${FEEL_W[f.mood] || ''}${f.tags && f.tags.length ? `<br><small class="u">${esc(f.tags.map(t => TAG_W[t]).join(', '))}</small>` : ''}</span></li>`).join('')}</ul>` : `<p class="u">Each morning her iPad asks “How are you feeling today?” Her answers show up here.</p>`}
   <p class="u">If she says she’s not feeling well, or taps pain, dizzy or short of breath, everyone signed up for texts gets a text right away.</p>
-  ${memos.length ? `<h2 style="margin-top:14px">🎙️ Voice notes from ${esc(first)}</h2><ul>${memos.map(k => { const id = k.name.split(':').pop(), m = k.metadata || {}; return `<li style="flex-wrap:wrap"><span><b>${esc(new Date(m.at || +id).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' }))}</b>${m.why ? ' · ' + esc(m.why) : ''}</span><audio controls preload="none" style="width:100%;margin-top:6px" src="/fam-memo?${q}&id=${id}"></audio><button class="mini cx" onclick="hMemoDel('${id}')">✖ Delete</button></li>`; }).join('')}</ul>` : ''}
+  ${memos.length ? `<h2 style="margin-top:14px">💌 Messages from ${esc(first)}</h2><ul>${memos.map(k => { const id = k.name.split(':').pop(), m = k.metadata || {}; const isV = /^video\//.test(m.type || ''); return `<li style="flex-wrap:wrap"><span><b>${esc(new Date(m.at || +id).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' }))}</b>${m.why ? ' · ' + esc(m.why) : ''}${m.to && m.to.length ? `<br><small class="u">For ${esc(m.to.join(', '))}</small>` : ''}</span>${isV ? `<video controls playsinline preload="metadata" style="width:100%;max-width:420px;margin-top:6px;border-radius:12px" src="/fam-memo?${q}&id=${id}#t=0.1"></video>` : `<audio controls preload="none" style="width:100%;margin-top:6px" src="/fam-memo?${q}&id=${id}"></audio>`}<button class="mini cx" onclick="hMemoDel('${id}')">✖ Delete</button></li>`; }).join('')}</ul>` : ''}
   </section>
   <section class="top"><h2>🩺 ${esc(first)}’s appointments</h2>
   ${appts.length ? `<ul>${appts.map(aLi).join('')}</ul>` : '<p class="u">No appointments yet.</p>'}
