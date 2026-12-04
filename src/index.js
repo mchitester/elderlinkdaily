@@ -792,6 +792,12 @@ async function meRoute(request, env, url) {
   const hh = await meAuth(env, url, request); if (!hh) return J({ ok: false }, 403);
   const p = url.pathname;
   if (p === '/me-appt') return J(await apptsFor(env, hh));
+  if (p === '/me-help' && request.method === 'POST') {
+    const b = JSON.parse(await request.text() || '{}'); const name = String(b.name || 'Mom').slice(0, 30);
+    await env.VOICE.put('help:' + hh, String(Date.now()), { expirationTtl: 86400 });
+    const n = await textFamily(env, hh, `${name} tapped "I need help" on her iPad. Please give her a call.`, 'helpa:' + hh, 1800);
+    return J({ ok: true, texted: n });
+  }
   if (p === '/me-feel' && request.method === 'POST') {
     const b = JSON.parse(await request.text()); const mood = Math.max(1, Math.min(4, +b.mood || 0)); if (!mood) return J({ ok: false }, 400);
     const tags = (Array.isArray(b.tags) ? b.tags : []).filter(t => TAG_W[t]).slice(0, 8), day = etDay(0), name = String(b.name || 'Mom').slice(0, 30);
@@ -849,7 +855,8 @@ async function familyHealth(env, hh, url, first) {
   const ml = await env.VOICE.list({ prefix: 'memo:' + hh + ':' }); const memos = ml.keys.slice(-10).reverse();
   const dlabel = d => d === etDay(0) ? 'Today' : d === etDay(1) ? 'Tomorrow' : d === etDay(-1) ? 'Yesterday' : niceDay(d);
   const aLi = a => `<li><span><b>${esc(dlabel(a.d))}${a.t ? ' ' + esc(t12(a.t)) : ''}</b> ${esc(a.title)}${a.where ? ` <span class="u">at ${esc(a.where)}</span>` : ''}${a.ride ? `<br><small class="u">🚗 ${esc(a.ride)} is driving</small>` : ''}${a.note ? `<br><small class="u">📝 ${esc(a.note)}</small>` : ''}${a.src === 'cal' ? '<br><small class="u">📅 from the linked calendar</small>' : ''}</span>${a.src === 'manual' ? `<button class="mini cx" onclick="hDel('${a.id}')">✖</button>` : ''}</li>`;
-  return `<section class="top" id="health"><h2>💛 How ${esc(first)} is feeling</h2>
+  const helpAt = Number(await env.VOICE.get('help:' + hh) || 0);
+  return `${helpAt && Date.now() - helpAt < 6 * 3600e3 ? `<section class="top" style="background:#fff3d6;border:2px solid #d9bd78"><h2>🙋 ${esc(first)} asked for help</h2><p>She tapped “I need help” on her iPad at ${esc(new Date(helpAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' }))}. Please give her a call.</p></section>` : ''}<section class="top" id="health"><h2>💛 How ${esc(first)} is feeling</h2>
   ${feel.length ? `<ul>${feel.map(f => `<li><span><b>${esc(dlabel(f.day))}</b> ${FEEL_W[f.mood] || ''}${f.tags && f.tags.length ? `<br><small class="u">${esc(f.tags.map(t => TAG_W[t]).join(', '))}</small>` : ''}</span></li>`).join('')}</ul>` : `<p class="u">Each morning her iPad asks “How are you feeling today?” Her answers show up here.</p>`}
   <p class="u">If she says she’s not feeling well, or taps pain, dizzy or short of breath, everyone signed up for texts gets a text right away.</p>
   ${memos.length ? `<h2 style="margin-top:14px">💌 Messages from ${esc(first)}</h2><ul>${memos.map(k => { const id = k.name.split(':').pop(), m = k.metadata || {}; const isV = /^video\//.test(m.type || ''); return `<li style="flex-wrap:wrap"><span><b>${esc(new Date(m.at || +id).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' }))}</b>${m.why ? ' · ' + esc(m.why) : ''}${m.to && m.to.length ? `<br><small class="u">For ${esc(m.to.join(', '))}</small>` : ''}</span>${isV ? `<video controls playsinline preload="metadata" style="width:100%;max-width:420px;margin-top:6px;border-radius:12px" src="/fam-memo?${q}&id=${id}#t=0.1"></video>` : `<audio controls preload="none" style="width:100%;margin-top:6px" src="/fam-memo?${q}&id=${id}"></audio>`}<button class="mini cx" onclick="hMemoDel('${id}')">✖ Delete</button></li>`; }).join('')}</ul>` : ''}
