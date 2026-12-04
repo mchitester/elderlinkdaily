@@ -71,7 +71,7 @@ body.vid .wrap,body.vid .rack,body.vid .btns{margin-right:330px}
 </style></head><body>
 <button class="x hidden" id="closeX" onclick="closeMe()">✕ Close</button>
 <div id="vbox" class="vbox hidden"><div class="vspot" id="vspot"><video id="vspotv" muted playsinline autoplay></video><div class="vcard" id="vcard"></div><div class="vnm" id="vnm"></div></div><div class="vthumbs" id="vthumbs"></div>
-<div class="vctl"><button id="vmic" onclick="VC.setMic(!VC.mic)">🎤</button><button id="vcam" onclick="VC.setCam(!VC.cam)">📷</button><button onclick="vOff()">✖ Video off</button></div></div>
+<div class="vctl"><button id="vmic" onclick="VC.setMic(!VC.mic)">🎤</button><button id="vcam" onclick="VC.setCam(!VC.cam)">📷</button><button onclick="vInvite()">➕ Invite</button><button onclick="vOff()">✖ Video off</button></div></div><div id="invbox" style="display:none;position:fixed;inset:0;background:#1b2238ee;z-index:80;align-items:center;justify-content:center;flex-direction:column;gap:12px;padding:20px"></div>
 <div class="wrap" id="app"></div>
 <div class="rackbox hidden" id="rackbox">
   <div class="btns" id="btns"></div>
@@ -185,13 +185,24 @@ const handPts = rack => rack.reduce((a, id) => a + tilePts(id), 0);
 
 let vOnNow=false,vOthers=[];
 function vRoom(){return 'rk-'+CODE.toLowerCase()}
-function vBar(){if(!V||V.me<0||V.status!=='play'||vOnNow)return'';const others=V.seats.some((s,k)=>k!==V.me&&s.kind==='human');if(!others)return'';
-  return `<div style="margin:6px 0"><button class="vjoin" onclick="vOn()">📹 ${vOthers.length?esc(vOthers.join(' and '))+' '+(vOthers.length>1?'are':'is')+' on video. Join!':'Turn on video to see each other'}</button></div>`}
+function vBar(){if(!V||V.me<0||V.status!=='play'||vOnNow)return'';const others=V.seats.some((s,k)=>k!==V.me&&s.kind==='human');if(!others)return IN_APP?`<div style="margin:6px 0"><button class="vjoin" style="background:#2f6b4f" onclick="vInvite()">➕ Invite family &amp; friends to watch on video</button></div>`:'';
+  if(IN_APP&&!vAutoTried){vAutoTried=true;let off=false;try{off=!!localStorage.getItem('vcOff_'+CODE)}catch(e){}if(!off)setTimeout(()=>{if(!vOnNow)vOn()},600)}
+  return `<div style="margin:6px 0;display:flex;gap:8px;flex-wrap:wrap"><button class="vjoin" onclick="vOn()">📹 ${vOthers.length?esc(vOthers.join(' and '))+' '+(vOthers.length>1?'are':'is')+' on video. Join!':'Turn on video to see each other'}</button><button class="vjoin" style="background:#2f6b4f" onclick="vInvite()">➕ Invite family &amp; friends</button></div>`}
+let vAutoTried=false;
 async function vPeek(){if(!V||vOnNow)return;try{const r=await fetch('/vc/count?room='+vRoom()).then(r=>r.json());const n=(r.names||[]).filter(x=>x!==(V.seats[V.me]||{}).name);if(n.join()!==vOthers.join()){vOthers=n;render()}}catch(e){}}
 setInterval(vPeek,12000);setTimeout(vPeek,2500);
-function vOn(){if(vOnNow||!V||V.me<0)return;vOnNow=true;try{localStorage.setItem('vcAuto_'+CODE,'1')}catch(e){}document.body.classList.add('vid');$('vbox').classList.remove('hidden');
+const PPL=(P.get('ppl')||'').split(',').map(x=>x.trim()).filter(Boolean),HH=P.get('h')||'main',invited=new Set();
+function vInvite(){const box=$('invbox');const me=(V&&V.seats[V.me]||{}).name||'';const here=new Set((VC.peers||[]).map(p=>String(p.name||'').toLowerCase()));
+  const people=[...new Set(PPL.concat(V?V.seats.filter((s,k)=>k!==V.me&&s.kind==='human').map(s=>s.name):[]))].filter(n=>n&&n!==me);
+  box.innerHTML='<div style="color:#fff;font-size:1.8rem;font-weight:800;text-align:center">Who should join you on video?</div>';
+  if(people.length>1){const all=document.createElement('button');all.textContent='👪 Everyone';all.style.cssText='min-width:260px;min-height:80px;font-size:1.6rem;font-weight:800;border-radius:18px;border:0;background:#2f6b4f;color:#fff';all.onclick=()=>{people.forEach(n=>invited.add(n));ring(people)};box.append(all)}
+  people.forEach(n=>{const x=document.createElement('button');const on=here.has(n.toLowerCase());x.textContent=(on?'✔ ':invited.has(n)?'📞 ':'➕ ')+n+(on?' (here)':invited.has(n)?' (invited)':'');x.disabled=on;x.style.cssText='min-width:240px;min-height:72px;font-size:1.5rem;font-weight:800;border-radius:18px;border:0';x.onclick=()=>{invited.add(n);ring([n])};box.append(x)});
+  if(!people.length)box.insertAdjacentHTML('beforeend','<div style="color:#fff;font-size:1.2rem">Ask your helper to add family names in Settings.</div>');
+  const c=document.createElement('button');c.textContent='Close';c.style.cssText='min-width:180px;min-height:60px;font-size:1.2rem;border-radius:16px;border:0';c.onclick=()=>box.style.display='none';box.append(c);box.style.display='flex';
+  function ring(to){fetch('/vc/ring?h='+encodeURIComponent(HH),{method:'POST',body:JSON.stringify({room:vRoom(),from:me,to,fromApp:true})}).catch(()=>{});box.style.display='none';if(!vOnNow)vOn();if(IN_APP)speak('I invited '+to.join(' and ')+'!')}}
+function vOn(){if(vOnNow||!V||V.me<0)return;vOnNow=true;try{localStorage.setItem('vcAuto_'+CODE,'1');localStorage.removeItem('vcOff_'+CODE)}catch(e){}document.body.classList.add('vid');$('vbox').classList.remove('hidden');
   VC.start({room:vRoom(),name:V.seats[V.me].name,onChange:vRender,onLocal:vRender});render();if(IN_APP)speak('Video is on. Say hello!')}
-function vOff(){VC.stop();vOnNow=false;try{localStorage.removeItem('vcAuto_'+CODE)}catch(e){}document.body.classList.remove('vid');$('vbox').classList.add('hidden');$('vthumbs').innerHTML='';render()}
+function vOff(){VC.stop();vOnNow=false;try{localStorage.removeItem('vcAuto_'+CODE);localStorage.setItem('vcOff_'+CODE,'1')}catch(e){}document.body.classList.remove('vid');$('vbox').classList.add('hidden');$('vthumbs').innerHTML='';render()}
 function vRender(){if(!vOnNow||!V)return;const turn=V.seats[V.turn]||{},me=V.seats[V.me]||{},ps=VC.peers;
   const spotMine=V.turn===V.me,spotPeer=!spotMine&&ps.find(p=>p.name===turn.name),sp=$('vspot'),sv=$('vspotv'),card=$('vcard');
   sp.classList.toggle('mine',spotMine);

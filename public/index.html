@@ -634,7 +634,7 @@ const GAMES=[
  {t:'Bunco',d:'Roll the dice with a partner. Shout Bunco!',ic:'🎲',fn:()=>bunco()},
  {t:'Chair Yoga',d:'Gentle stretches you do sitting down, with soft music',ic:'🧘',fn:()=>chairYoga()},
 ];
-const APP_VERSION='13.2',APP_DATE='November 27, 2026';
+const APP_VERSION='13.3',APP_DATE='November 27, 2026';
 let homeTab='today';
 function home(tab){if(typeof tab==='string')homeTab=tab;stopTimers();inGame=false;document.querySelectorAll('.ov').forEach(o=>o.remove());if(!S.name.trim())return welcome();app.innerHTML='';
   const hr=new Date().getHours();const g=hr<12?'Good morning':hr<17?'Good afternoon':'Good evening';
@@ -1528,7 +1528,7 @@ function rkFeature(){const box=h('div',{class:'card-box',style:'display:flex;ali
       h('button',{class:'btn good',style:'min-height:64px;font-size:1.3rem;padding:0 26px'},mine?'▶ Your turn':'▶ Play'));fitHome&&fitHome()};
   draw();rkMine(draw);return box}
 function rkOpen(code){stopSay();inGame=true;const L=h('div',{class:'exlayer',style:'padding:0;background:#f3ecdf;display:block'});
-  const f=h('iframe',{src:`/rummikub/?g=${code}&app=1&mt=${rkTok()}&h=${rkHH()}`,allow:'camera; microphone; autoplay',style:'border:0;width:100%;height:100%;display:block'});f.setAttribute('allow','camera; microphone; autoplay');L.append(f);document.body.append(L);
+  const f=h('iframe',{src:`/rummikub/?g=${code}&app=1&mt=${rkTok()}&h=${rkHH()}&ppl=${encodeURIComponent(vcPeople().join(','))}`,allow:'camera; microphone; autoplay',style:'border:0;width:100%;height:100%;display:block'});f.setAttribute('allow','camera; microphone; autoplay');L.append(f);document.body.append(L);
   window.rkClose=()=>{L.remove();inGame=false;rkMine(()=>home('play'))};statAdd('rummikub')}
 /* ---------- video calls ---------- */
 function vcPeople(){const l=Array.isArray(S.callers)&&S.callers.length?S.callers:(isDoris()?SONS:[]);return [...new Set(l.map(x=>String(x||'').trim()).filter(Boolean))].slice(0,16)}
@@ -1616,12 +1616,16 @@ function rkNew(seats,when){const body={hh:rkHH(),seats,claim:0,mamaTok:rkTok(),w
     sayParts(`I sent the invitation to ${who}!`,`I’ll remind you fifteen minutes before.`);
     modal('📨 Invitation sent!',`${who} ${seats.length>2?'are':'is'} invited to play Rummikub ${rkWhen(when)}. I’ll remind you 15 minutes before.`,[['👍 Great',()=>{stopSay();rkMine(()=>rkLobby())},'good']],h('div',{style:'font-size:4rem'},'🀄'))}).catch(()=>modal('No internet?','Rummikub needs the internet to play. You can play the practice game instead.',[['Practice game',rummikub,'good'],['Back',()=>{},'alt']]))}
 function rkLobby(){const body=frame('Rummikub');const box=h('div',{style:'max-width:760px;margin:0 auto'});body.append(box);
-  const fam=isDoris()?SONS.slice():[];const comp=(S.others&&S.others[0])||'Ruby';const picked=new Set();
-  const draw=()=>{box.innerHTML='';const live=rkGames.filter(g=>g.status==='play');
-    if(live.length){box.append(h('div',{class:'ptitle',style:'font-size:1.5rem'},'Your games'));
-      live.forEach(g=>box.append(h('button',{class:'btn '+(g.turn===g.mama?'good':''),style:'display:block;width:100%;min-height:70px;font-size:1.3rem;margin:8px 0;text-align:left;padding:10px 20px',onclick:()=>rkOpen(g.code)},
-        `🀄 With ${rkOthers(g)}`,h('div',{style:'font-size:1rem;font-weight:500;margin-top:4px'},g.when&&g.when>Date.now()-3600e3&&!(g.started||[]).some(Boolean)?`📅 ${rkWhen(g.when)}${rkRsvpTxt(g)}`:g.turn===g.mama?'👉 Your turn!':`Waiting for ${g.turnName}…`))))}
-    box.append(h('div',{class:'ptitle',style:'font-size:1.5rem;margin-top:16px'},'Start a new game'));
+  const fam=vcPeople();const comp=(S.others&&S.others[0])||'Ruby';const picked=new Set();
+  const draw=()=>{box.innerHTML='';const live=rkGames.filter(g=>g.status==='play').sort((a,b)=>(b.updated||0)-(a.updated||0));
+    if(live.length){const g=live[0];
+      box.append(h('div',{class:'ptitle',style:'font-size:1.6rem'},`🀄 Your game with ${rkOthers(g)}`),
+        h('div',{class:'msg',style:'font-size:1.3rem'},g.when&&g.when>Date.now()-3600e3&&!(g.started||[]).some(Boolean)?`📅 ${rkWhen(g.when)}${rkRsvpTxt(g)}`:g.turn===g.mama?'👉 It’s your turn!':`Waiting for ${g.turnName} to play…`),
+        h('button',{class:'btn good',style:'display:block;width:100%;min-height:90px;font-size:1.7rem;margin:12px 0',onclick:()=>rkOpen(g.code)},'▶ Keep playing'),
+        h('div',{class:'msg small',style:'margin-top:6px'},'Inside the game, tap “➕ Invite family & friends” to see everyone on video while you play.'),
+        h('div',{class:'row',style:'margin-top:26px'},h('button',{class:'btn alt',onclick:()=>modal('End this game?',`Your game with ${rkOthers(g)} will end, and you can start a new one.`,[['Yes, end it',async()=>{try{const t=rkTok();await fetch(`/rkapi/g/${g.code}/end`,{method:'POST',body:JSON.stringify({tok:t})})}catch(e){}rkMine(draw)},'alt'],['No, keep it',()=>{},'good']])},'End this game and start a new one')));
+      return}
+    box.append(h('div',{class:'ptitle',style:'font-size:1.6rem'},'🀄 Start a game'));
     const chips=h('div',{style:'display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:8px 0'});
     const drawChips=()=>{chips.innerHTML='';fam.concat(['🤖 '+comp]).forEach(n=>{const on=picked.has(n);chips.append(h('button',{style:`min-height:60px;padding:0 20px;border-radius:14px;font-size:1.25rem;font-weight:700;border:3px solid ${on?'#2f6b4f':'#c9bfae'};background:${on?'#e3f1e8':'#fff'}`,onclick:()=>{on?picked.delete(n):picked.size<3&&picked.add(n);beep('tap');drawChips()}},(on?'☑ ':'☐ ')+n))});
       go.disabled=!picked.size;later.style.display=[...picked].some(n=>!n.startsWith('🤖'))?'':'none'};
