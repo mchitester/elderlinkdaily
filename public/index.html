@@ -629,7 +629,7 @@ const GAMES=[
  {t:'Bunco',d:'Roll the dice with a partner. Shout Bunco!',ic:'🎲',fn:()=>bunco()},
  {t:'Chair Yoga',d:'Gentle stretches you do sitting down, with soft music',ic:'🧘',fn:()=>chairYoga()},
 ];
-const APP_VERSION='12.5',APP_DATE='November 27, 2026';
+const APP_VERSION='12.6',APP_DATE='November 27, 2026';
 let homeTab='today';
 function home(tab){if(typeof tab==='string')homeTab=tab;stopTimers();inGame=false;document.querySelectorAll('.ov').forEach(o=>o.remove());if(!S.name.trim())return welcome();app.innerHTML='';
   const hr=new Date().getHours();const g=hr<12?'Good morning':hr<17?'Good afternoon':'Good evening';
@@ -2727,8 +2727,7 @@ function facDay(fromStart){const L=h('div',{class:'exlayer memx',style:'align-it
   const bd=facBdays(tmr?tomorrowKey():today()),rotm=facRotm();
   appIn(inner,h('div',{class:'ptitle'},`🗓️ ${tmr?'Tomorrow':'Today'} at ${facShort()}${fromStart?', '+N():''}`),
     bd.length?h('div',{class:'facev hi',style:'font-size:1.3rem;margin-bottom:10px'},h('b',{},'🎂'),h('span',{},`${tmr?'Tomorrow is':'Happy birthday'} ${tmr?bd.join(' and ')+'’s birthday!':'to '+bd.join(' and ')+'!'}`)):null,
-    list.length?h('div',{class:'facday'},list.map(e=>h('div',{class:'facev'+(!tmr&&e.t&&e.t<cur?' past':'')+(e.hi||!e.t?' hi':'')},h('b',{},t12(e.t)),h('span',{},e.n)))):h('div',{class:'msg'},d&&d.photo?'Today’s activities haven’t been typed in yet. Tap below to see the calendar.':'No activities listed for today.'),
-    d&&d.photo?h('button',{class:'btn alt',style:'margin-top:16px',onclick:()=>{const im=h('img',{src:`${FAC_BASE}/fac-photo?f=${S.facility}&m=${ym()}`,style:'width:100%;border-radius:14px;margin-top:12px'});inner.append(im)}},'📷 See the whole calendar'):null,
+    list.length?h('div',{class:'facday'},list.map(e=>h('div',{class:'facev'+(!tmr&&e.t&&e.t<cur?' past':'')+(e.hi||!e.t?' hi':'')},h('b',{},t12(e.t)),h('span',{},e.n)))):h('div',{class:'msg'},d&&d.photo?'Today’s activities haven’t been typed in yet. ':'No activities listed for today.'),
     rotm?h('button',{class:'btn alt',style:'margin-top:14px;min-height:60px',onclick:()=>{stopSay();rotmShow()}},`🌸 Meet our Resident of the Month: ${rotm.name}`):null,
     h('div',{class:'row',style:'margin-top:18px'},h('button',{class:'btn good',style:'font-size:1.4rem;min-height:72px;padding:12px 40px',onclick:()=>{stopSay();L.remove();if(fromStart||document.querySelector('.h3'))home(homeTab);if(fromStart&&rotm&&!store.get('rotmSeen_'+ym(),false))setTimeout(rotmShow,600)}},fromStart?'✔ Sounds good!':'✔ Done')));
   const allDay=list.filter(e=>!e.t).map(e=>e.n),pre=(bd.length&&!tmr?(bd.length>1?`It’s a birthday today for ${bd.join(' and ')}! `:`It’s ${bd[0]}’s birthday today! `):'')+(allDay.length&&!tmr?`Today is ${allDay.join(', and ')}! `:'');
