@@ -634,7 +634,7 @@ const GAMES=[
  {t:'Bunco',d:'Roll the dice with a partner. Shout Bunco!',ic:'🎲',fn:()=>bunco()},
  {t:'Chair Yoga',d:'Gentle stretches you do sitting down, with soft music',ic:'🧘',fn:()=>chairYoga()},
 ];
-const APP_VERSION='13.3',APP_DATE='November 27, 2026';
+const APP_VERSION='13.4',APP_DATE='November 27, 2026';
 let homeTab='today';
 function home(tab){if(typeof tab==='string')homeTab=tab;stopTimers();inGame=false;document.querySelectorAll('.ov').forEach(o=>o.remove());if(!S.name.trim())return welcome();app.innerHTML='';
   const hr=new Date().getHours();const g=hr<12?'Good morning':hr<17?'Good afternoon':'Good evening';
@@ -2766,16 +2766,16 @@ function facNext(){const now=new Date(),cur=String(now.getHours()).padStart(2,'0
   const L=facToday();return L.find(e=>e.t&&e.t>=cur)||null}
 function facLine(){if(!S.facility)return null;const d=store.get('facEv_'+ym(),{});const nx=facNext();
   if(!d||(!d.events&&!d.photo&&!d.nl))return null;
-  return h('button',{class:'facline',onclick:()=>{beep('tap');facDay()}},nx?h('span',{},`🗓️ Next at ${facShort()}: `,h('b',{},`${t12(nx.t)} ${nx.n}`)):h('span',{},facOn(tomorrowKey()).length?`🗓️ See tomorrow at ${facShort()}`:`🗓️ See today at ${facShort()}`))}
-function facDay(fromStart){const L=h('div',{class:'exlayer memx',style:'align-items:flex-start;overflow-y:auto'});const inner=h('div',{class:'mem-in',style:'max-width:680px'});L.append(inner);document.body.append(L);
+  return h('button',{class:'facline',onclick:()=>{beep('tap');facDay()}},nx?h('span',{},`🗓️ Next at ${facShort()}: `,h('b',{},`${t12(nx.t)} ${nx.n}`)):h('span',{},`🗓️ See today at ${facShort()}`))}
+function facDay(fromStart,which){const L=h('div',{class:'exlayer memx',style:'align-items:flex-start;overflow-y:auto'});const inner=h('div',{class:'mem-in',style:'max-width:680px'});L.append(inner);document.body.append(L);
   const d=store.get('facEv_'+ym(),{}),cur=new Date().toTimeString().slice(0,5);let list=facToday(),tmr=false;
-  if(!list.some(e=>!e.t||e.t>=cur)&&facOn(tomorrowKey()).length){list=facOn(tomorrowKey());tmr=true}
+  if(which==='tomorrow'){list=facOn(tomorrowKey());tmr=true}
   const bd=facBdays(tmr?tomorrowKey():today()),rotm=facRotm();
   appIn(inner,h('div',{class:'ptitle'},`🗓️ ${tmr?'Tomorrow':'Today'} at ${facShort()}${fromStart?', '+N():''}`),
     bd.length?h('div',{class:'facev hi',style:'font-size:1.3rem;margin-bottom:10px'},h('b',{},'🎂'),h('span',{},`${tmr?'Tomorrow is':'Happy birthday'} ${tmr?bd.join(' and ')+'’s birthday!':'to '+bd.join(' and ')+'!'}`)):null,
     list.length?h('div',{class:'facday'},list.map(e=>h('div',{class:'facev'+(!tmr&&e.t&&e.t<cur?' past':'')+(e.hi||!e.t?' hi':'')},h('b',{},t12(e.t)),h('span',{},e.n)))):h('div',{class:'msg'},d&&d.photo?'Today’s activities haven’t been typed in yet. ':'No activities listed for today.'),
     rotm?h('button',{class:'btn alt',style:'margin-top:14px;min-height:60px',onclick:()=>{stopSay();rotmShow()}},`🌸 Meet our Resident of the Month: ${rotm.name}`):null,
-    h('div',{class:'row',style:'margin-top:18px'},h('button',{class:'btn good',style:'font-size:1.4rem;min-height:72px;padding:12px 40px',onclick:()=>{stopSay();L.remove();if(fromStart||document.querySelector('.h3'))home(homeTab);if(fromStart&&rotm&&!store.get('rotmSeen_'+ym(),false))setTimeout(rotmShow,600)}},fromStart?'✔ Sounds good!':'✔ Done')));
+    h('div',{class:'row',style:'margin-top:18px'},h('button',{class:'btn good',style:'font-size:1.4rem;min-height:72px;padding:12px 40px',onclick:()=>{stopSay();L.remove();if(fromStart||document.querySelector('.h3'))home(homeTab);if(fromStart&&rotm&&!store.get('rotmSeen_'+ym(),false))setTimeout(rotmShow,600)}},fromStart?'✔ Sounds good!':'✔ Done'),!tmr&&facOn(tomorrowKey()).length?h('button',{class:'btn alt',style:'font-size:1.2rem;min-height:72px;padding:12px 24px',onclick:()=>{stopSay();L.remove();facDay(false,'tomorrow')}},'🗓️ See tomorrow ›'):null));
   const allDay=list.filter(e=>!e.t).map(e=>e.n),pre=(bd.length&&!tmr?(bd.length>1?`It’s a birthday today for ${bd.join(' and ')}! `:`It’s ${bd[0]}’s birthday today! `):'')+(allDay.length&&!tmr?`Today is ${allDay.join(', and ')}! `:'');
   const nx=tmr?list.find(e=>e.t)||list[0]:list.find(e=>e.t&&e.t>=cur);const bdLine=bd.length&&!tmr?[`Somebody has a birthday today!`,`Happy birthday to ${bd.join(' and ')}!`]:[],adLine=allDay.length&&!tmr?`Today is ${allDay.join(', and ')}!`:'';
   const nm=e=>e.n.replace(/\s*\(.*\)$/,'');const up=(tmr?list:list.filter(e=>e.t&&e.t>=cur)).filter(e=>e.t);
@@ -2798,6 +2798,8 @@ function facCheck(){if(!S.facility||S.facRemind==='off'||Date.now()<quietUntil||
       sayParts(`${N()}, something fun is starting soon!`,`${e.n.replace(/\s*\(.*\)$/,'')}, at ${t12(e.t)}.`,`Would you like to go?`);
       modal(`🗓️ ${e.n} at ${t12(e.t)}`,`It starts in about ${t-m} minutes at ${facShort()}. Your game will be right here when you get back.`,[['👍 I’m going!',()=>{stopSay();say('Have fun!')},'good'],['Not today',()=>stopSay(),'alt']],h('div',{style:'font-size:4rem'},'🎉'));return}}}
 setInterval(facCheck,30000);setTimeout(facCheck,6000);
+setInterval(()=>{const hr=new Date().getHours();if(!S.facility||hr<18||hr>=21||store.get('tmrShown','')===today()||inGame||Date.now()<quietUntil||document.querySelector('.ov,.exlayer,.splash'))return;
+  if(!facOn(tomorrowKey()).length)return;store.set('tmrShown',today());beep('good');facDay(false,'tomorrow')},60000);
 /* ---------- how are you feeling, appointments, voice notes for the family ---------- */
 const ME_BASE=LV_SITE?'':'https://elderlinkdaily.com';
 const meQ=()=>`h=${encodeURIComponent(store.get('household',''))}&hk=${encodeURIComponent(store.get('hhKey',''))}`;
