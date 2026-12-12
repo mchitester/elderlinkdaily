@@ -516,9 +516,10 @@ async function famRoute(request, env, url) {
     let list = (await env.VOICE.get('fsub:' + hh, 'json')) || [];
     if (b.remove) { list = list.filter(x => x.phone !== phone); await env.VOICE.put('fsub:' + hh, JSON.stringify(list)); return J({ ok: true, removed: true }); }
     if (!phone || !name) return J({ ok: false, why: 'Please enter a name and a 10-digit phone number.' }, 400);
-    list = list.filter(x => x.phone !== phone); list.push({ name, phone, at: Date.now() }); await env.VOICE.put('fsub:' + hh, JSON.stringify(list));
+    if (!b.consent) return J({ ok: false, why: 'Please check the box to agree to receive texts.' }, 400);
+    list = list.filter(x => x.phone !== phone); list.push({ name, phone, at: Date.now(), consent: { at: Date.now(), ip: request.headers.get('CF-Connecting-IP') || '', via: 'family page web form' } }); await env.VOICE.put('fsub:' + hh, JSON.stringify(list));
     const info = await famInfo(env, hh);
-    const r = await sendSms(env, phone, `Elder Link Daily: Hi ${name}! You'll get a text each morning about ${info.name}'s day at ${info.fname}: events to remind her of, birthdays, and things to talk about. Reply STOP to opt out, HELP for help.`);
+    const r = await sendSms(env, phone, `Elder Link Daily: Hi ${name}! You're signed up for text reminders about ${info.name}. Msg frequency varies. Msg & data rates may apply. Reply HELP for help, STOP to cancel.`);
     return J({ ok: true, texted: r.ok, why: r.why });
   }
   if (p === '/fam-ics') {
@@ -590,13 +591,13 @@ async function familyTop(env, hh, url) {
   return `<section class="top"><h2>🗓️ Coming up at ${esc(info.fname)}</h2>${up || '<p class="u">Nothing special listed for the next week yet.</p>'}
   ${talk.length ? `<h2 style="margin-top:14px">💬 Things to talk about</h2><ul class="talk">${talk.map(t => `<li>${t}</li>`).join('')}</ul>` : ''}${notes}</section>
   <section class="top"><h2>📱 Text me reminders</h2><p class="u">Get one text each morning about ${esc(first)}'s day: events to remind her of, birthdays, and something to talk about.</p>${tfLine}
-  <div class="f"><input id="sn" placeholder="Your name"><input id="sp" placeholder="Cell phone" inputmode="tel"><button onclick="sub()">Sign me up</button></div><p id="sm" class="u"></p>
+  <div class="f"><input id="sn" placeholder="Your name"><input id="sp" placeholder="Cell phone" inputmode="tel"></div><label style="display:flex;gap:8px;align-items:flex-start;margin:8px 0;font-size:.92rem"><input type="checkbox" id="sc" style="width:auto;margin-top:4px"><span class="u">Yes, send me Elder Link Daily text reminders about ${esc(first)}. Message frequency varies (about 1–3 per day). Message and data rates may apply. Reply STOP to cancel, HELP for help. Consent is not required to use Elder Link Daily. See our <a href="/terms/#sms">Terms</a> and <a href="/privacy/">Privacy Policy</a>.</span></label><div class="f"><button onclick="sub()">Sign me up</button></div><p id="sm" class="u"></p>
   ${subs.length ? `<h3>Getting texts now</h3><ul>${subs.map(x => `<li>📱 ${esc(x.name)} <span class="u">(…${x.phone.slice(-4)})</span><button class="mini cx" onclick="unsub('${x.phone}','${esc(x.name)}')">✖ Cancel texts</button></li>`).join('')}</ul>` : ''}
   <details style="margin-top:8px"><summary class="u">Cancel texts for a number not listed?</summary><div class="f"><input id="cp" placeholder="Cell phone" inputmode="tel"><button class="cx2" onclick="unsub(cp.value,'')">✖ Cancel texts</button></div></details>
   <h2 style="margin-top:14px">📅 Put it on my phone's calendar</h2><p class="u">Adds ${esc(first)}'s special events to your own calendar, with a reminder, and keeps it updated each month.</p><a class="btn" href="${ics}">📅 Add to my calendar</a></section>
   <script>const Q=${JSON.stringify(q)};
   async function post(p,b){const r=await fetch(p+'?'+Q,{method:'POST',body:JSON.stringify(b)});return r.json()}
-  async function sub(){const m=document.getElementById('sm');m.textContent='Signing up…';const r=await post('/fam-sub',{name:sn.value,phone:sp.value});m.textContent=r.ok?(r.texted?'✔ Done! Check your phone for a welcome text.':'✔ You’re on the list. ('+(r.why||'')+')'):(r.why||'Something went wrong.');if(r.ok)setTimeout(()=>location.reload(),2500)}
+  async function sub(){const m=document.getElementById('sm');if(!document.getElementById('sc').checked){m.textContent='Please check the box to agree to receive texts.';return}m.textContent='Signing up…';const r=await post('/fam-sub',{name:sn.value,phone:sp.value,consent:true});m.textContent=r.ok?(r.texted?'✔ Done! Check your phone for a welcome text.':'✔ You’re on the list. ('+(r.why||'')+')'):(r.why||'Something went wrong.');if(r.ok)setTimeout(()=>location.reload(),2500)}
   async function unsub(p,n){if(!p)return;if(!confirm('Stop the morning texts'+(n?' for '+n:'')+'?'))return;await post('/fam-sub',{phone:p,remove:true});document.getElementById('sm').textContent='✔ Texts canceled.';setTimeout(()=>location.reload(),1200)}
   async function remind(b){const from=localStorage.getItem('famFrom')||prompt('Your name, so she knows who it’s from:');if(!from)return;localStorage.setItem('famFrom',from);
     const text=prompt('Message for ${esc(first)} (Laurie will read it to her):',"Don't forget "+b.dataset.t+' '+b.dataset.w+'! Love you.');if(!text)return;const r=await post('/fam-msg',{from,text});b.textContent=r.ok?'✔ Sent':'Try again'}

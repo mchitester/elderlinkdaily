@@ -62,7 +62,7 @@ footer{text-align:center;color:#6b7280;font-size:.9rem;margin-top:26px}footer a{
 <textarea name="note" rows="3" placeholder="About how many residents? Anything else we should know?"></textarea>
 <button class="btn g" type="submit">Send</button><p class="muted" id="jmsg"></p></form></div>
 
-<footer>Elder Link Daily started in December 2024 with a son’s wish to keep his mother connected. It’s free for seniors and families.<br><a href="/privacy/">Privacy</a></footer>
+<footer>Elder Link Daily started in December 2024 with a son’s wish to keep his mother connected. It’s free for seniors and families.<br>Questions? <a href="mailto:martychitester@gmail.com">martychitester@gmail.com</a> · Cuyahoga Falls, Ohio<br><a href="/privacy/">Privacy Policy</a> · <a href="/terms/">Terms of Service</a> · <a href="/sms/">Text reminders</a></footer>
 </div><script>
 document.querySelectorAll('.path').forEach(b=>b.onclick=()=>{document.querySelectorAll('.path').forEach(x=>x.classList.toggle('on',x===b));['family','me','group'].forEach(k=>document.getElementById('p-'+k).classList.toggle('hidden',k!==b.dataset.p));document.getElementById('p-'+b.dataset.p).scrollIntoView({behavior:'smooth',block:'start'})});
 document.getElementById('join').onsubmit=async e=>{e.preventDefault();const m=document.getElementById('jmsg');m.textContent='Sending…';const d=Object.fromEntries(new FormData(e.target));
