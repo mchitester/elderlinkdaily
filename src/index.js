@@ -186,7 +186,7 @@ async function voiceNew(request, env, url) {
 }
 
 
-const ADMIN_HASH = '5ec62cf28eb5aff85268af7bf69e81b10469cfed46ea34aa02d0c36b698d41de';
+const ADMIN_HASH = '09afc38c0641a653fc31d7982cda8668b99c8aa12ec7faf8601015c25c40322d';
 const LABELS = { name: 'Name', born: 'Year born', narrator: 'Narrator name', voiceMode: 'Narrator voice (laurie / custom / ipad)', adminPin: 'Helper PIN (blank = no lock)', size: 'Text size (L / XL)',
   breaks: 'Breaks during games', breakMin: 'Minutes between breaks', help: 'Highlight playable cards', speak: 'Narration on', sound: 'Sound effects', autoplay: 'Auto-play games',
   mealsOn: 'Meal reminders', showerOn: 'Shower reminders', water: 'Water reminders', o2On: 'Oxygen checks', o2Min: 'Oxygen low warning %', callsOn: 'Call-family reminders', callsPerDay: 'Calls per day', callers: 'Family to call (comma list)',
