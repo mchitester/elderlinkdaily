@@ -512,6 +512,18 @@ async function famRoute(request, env, url) {
     const m = ((await env.VOICE.get('fmsg:' + hh, 'json')) || []).filter(x => Date.now() - x.at < 3 * 864e5); m.push({ id: Date.now().toString(36), from, text, at: Date.now() });
     await env.VOICE.put('fmsg:' + hh, JSON.stringify(m.slice(-20))); return J({ ok: true });
   }
+  if (p === '/fam-share' && request.method === 'POST') {
+    const b = JSON.parse(await request.text()); const phone = normPhone(b.phone);
+    const from = String(b.from || '').trim().slice(0, 30), to = String(b.to || '').trim().slice(0, 30);
+    if (!phone || !from || !to) return J({ ok: false, why: 'Please enter both names and a 10-digit phone number.' }, 400);
+    const ck = 'shcnt:' + hh + ':' + etDay(0), n = Number(await env.VOICE.get(ck) || 0);
+    if (n >= 15) return J({ ok: false, why: 'That’s a lot of invites for one day. Try again tomorrow, or use the Share button.' }, 429);
+    await env.VOICE.put(ck, String(n + 1), { expirationTtl: 2 * 86400 });
+    const info = await famInfo(env, hh);
+    const link = url.origin + '/family?' + (url.searchParams.get('h') ? 'h=' + encodeURIComponent(url.searchParams.get('h')) + '&' : '') + 'k=' + encodeURIComponent(url.searchParams.get('k') || '');
+    const r = await sendSms(env, phone, `Elder Link Daily: Hi ${to}! ${from} invited you to ${info.name}'s family page. See her activities, send messages and photos, play games and video call: ${link} (One-time invite. Reply STOP to opt out.)`);
+    return J({ ok: r.ok, why: r.ok ? '' : 'The text didn’t go through. Try the Share button instead.' });
+  }
   if (p === '/fam-sub' && request.method === 'POST') {
     const b = JSON.parse(await request.text()); const phone = normPhone(b.phone), name = String(b.name || '').trim().slice(0, 30);
     let list = (await env.VOICE.get('fsub:' + hh, 'json')) || [];
@@ -645,6 +657,29 @@ async function saveReport(request, env) {
   return new Response('ok');
 }
 
+function shareBlock(name) {
+  const nm = esc(name);
+  return `<section id="share" style="border:2px solid #e6dcc6;margin-bottom:90px"><h2>📲 Share this page with the family</h2>
+<p>The more family on this page, the more messages, photos and calls ${nm} gets. Send it to your brothers, sisters, kids and grandkids. It only takes a second.</p>
+<button class="shb" onclick="shShare()">📲 Share the link</button>
+<p class="u" style="margin-top:12px">Or we’ll text it for you:</p>
+<input id="shFrom" placeholder="Your name"><input id="shTo" placeholder="Their name"><input id="shPh" placeholder="Their cell phone" inputmode="tel">
+<button class="shb" style="background:#2f6b4f" onclick="shText()">💬 Text them the link</button><p id="shMsg" class="u"></p>
+<p class="u">Only share with people ${nm} would want to see this page. Anyone with the link can see it.</p></section>
+<div class="shbar"><button onclick="shShare()">📲 Share this page with family</button></div>
+<style>.shb{font:inherit;font-weight:800;font-size:1.05rem;border:0;border-radius:12px;padding:13px 18px;background:#1b2a4a;color:#fff;width:100%;margin-top:6px}
+#share input{font:inherit;font-size:1.05rem;padding:10px;border-radius:10px;border:2px solid #d8cdb4;margin:4px 0;width:100%;box-sizing:border-box}
+.shbar{position:fixed;left:0;right:0;bottom:0;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:rgba(247,242,232,.96);border-top:1px solid #e6dcc6;z-index:50;text-align:center}
+.shbar button{font:inherit;font-weight:800;font-size:1.05rem;border:0;border-radius:14px;padding:13px 18px;background:#b4553a;color:#fff;width:100%;max-width:520px}</style>
+<script>(function(){const NM=${JSON.stringify(name)};const LINK=location.origin+'/family'+location.search;
+const MSG='Come join '+NM+'\u2019s Elder Link Daily family page! See what she\u2019s up to, send messages and photos, play games and video call: ';
+window.shShare=async()=>{if(navigator.share){try{await navigator.share({title:NM+'\u2019s family page',text:MSG,url:LINK});return}catch(e){if(e&&e.name==='AbortError')return}}
+location.href='sms:'+(/iPhone|iPad|Mac/.test(navigator.userAgent)?'&':'?')+'body='+encodeURIComponent(MSG+LINK)};
+window.shText=async()=>{const m=document.getElementById('shMsg');const b={from:shFrom.value,to:shTo.value,phone:shPh.value};
+if(!b.from.trim()||!b.to.trim()||!b.phone.trim()){m.textContent='Please fill in all three boxes.';return}m.textContent='Sending\u2026';
+try{const r=await fetch('/fam-share'+location.search,{method:'POST',body:JSON.stringify(b)}).then(r=>r.json());m.textContent=r.ok?'\u2714 Sent! '+b.to+' should get it in a minute.':(r.why||'That didn\u2019t send.');if(r.ok){shTo.value='';shPh.value=''}}catch(e){m.textContent='That didn\u2019t send. Please try again.'}};
+if(!localStorage.getItem('shNudge')){setTimeout(()=>{const s=document.getElementById('share');if(s){s.style.boxShadow='0 0 0 4px #f2c14e';setTimeout(()=>s.style.boxShadow='',4000)}},6000);try{localStorage.setItem('shNudge','1')}catch(e){}}})();</script>`;
+}
 async function familyPage(env, url) {
   const hh = (url.searchParams.get('h') || '').replace(/[^a-z0-9]/g, '');
   const k = url.searchParams.get('k') || '';
@@ -673,7 +708,7 @@ async function familyPage(env, url) {
 h1{font-family:Georgia,serif;font-size:1.7rem;margin:8px 0}section{background:#fff;border-radius:16px;padding:14px 16px;margin:14px 0;box-shadow:0 2px 10px rgba(0,0,0,.06)}
 h2{font-size:1.15rem;margin:0}.u{color:#888;font-size:.85rem;margin:2px 0 8px}table{width:100%;border-collapse:collapse}td{padding:6px 2px;border-top:1px solid #eee;font-size:1rem}td:last-child{text-align:right;font-weight:600}h3{margin:10px 0 4px;font-size:1rem;color:#2f6b4f}ul{margin:0;padding-left:0;list-style:none}li{padding:7px 0;border-top:1px solid #f0ebe0;display:flex;gap:8px;align-items:center;flex-wrap:wrap}li b{min-width:70px}.talk li{display:block}.mini{margin-left:auto;font-size:.85rem;padding:6px 10px;border-radius:10px;border:1px solid #2f6b4f;background:#e3f1e8;color:#1b2a4a}.f{display:flex;gap:8px;flex-wrap:wrap}input,textarea{flex:1;min-width:140px;font-size:1rem;padding:10px;border-radius:10px;border:1px solid #ccc;font-family:inherit;width:100%;box-sizing:border-box}button,.btn{font-size:1rem;padding:10px 16px;border-radius:10px;border:0;background:#2f6b4f;color:#fff;font-weight:700;text-decoration:none;display:inline-block;margin-top:6px}.cx{border-color:#b33;background:#fdecec;color:#8a1f1f}.cx2{background:#b33}details summary{cursor:pointer;margin:6px 0}.note{background:#fff7e6;padding:10px;border-radius:10px}</style></head>
 <body><h1>👪 ${esc(rows[0] && rows[0].name || 'Mama C')}'s family page</h1>${await familyTop(env, hh || 'main', url)}<h1 style="margin-top:24px">📊 Activity</h1><p class="u">From her iPad on elderlinkdaily.com. Updates every couple of minutes while she's using it.</p>
-${rows.length ? rows.map(card).join('') : '<section>Nothing yet. On her iPad, open ⚙︎ Settings → Activity report and tap “Yes, this is hers.”</section>'}</body></html>`;
+${rows.length ? rows.map(card).join('') : '<section>Nothing yet. On her iPad, open ⚙︎ Settings → Activity report and tap “Yes, this is hers.”</section>'}${shareBlock(rows[0] && rows[0].name || 'Mama C')}</body></html>`;
   return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
 }
 
