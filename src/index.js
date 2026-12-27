@@ -659,20 +659,20 @@ async function saveReport(request, env) {
 
 function shareBlock(name) {
   const nm = esc(name);
-  return `<section id="share" style="border:2px solid #e6dcc6;margin-bottom:90px"><h2>📲 Share this page with the family</h2>
-<p>The more family on this page, the more messages, photos and calls ${nm} gets. Send it to your brothers, sisters, kids and grandkids. It only takes a second.</p>
+  return `<section id="share" style="border:2px solid #e6dcc6;margin-bottom:90px"><h2>📲 Share with family and friends</h2>
+<p>The more family and friends on this page, the more messages, photos and calls ${nm} gets. Send it to brothers, sisters, kids, grandkids and old friends. It only takes a second.</p>
 <button class="shb" onclick="shShare()">📲 Share the link</button>
 <p class="u" style="margin-top:12px">Or we’ll text it for you:</p>
 <input id="shFrom" placeholder="Your name"><input id="shTo" placeholder="Their name"><input id="shPh" placeholder="Their cell phone" inputmode="tel">
 <button class="shb" style="background:#2f6b4f" onclick="shText()">💬 Text them the link</button><p id="shMsg" class="u"></p>
-<p class="u">Only share with people ${nm} would want to see this page. Anyone with the link can see it.</p></section>
-<div class="shbar"><button onclick="shShare()">📲 Share this page with family</button></div>
+<p class="u">Only share with family and friends ${nm} would want to see this page. Anyone with the link can see it.</p></section>
+<div class="shbar"><button onclick="shShare()">📲 Share with family and friends</button></div>
 <style>.shb{font:inherit;font-weight:800;font-size:1.05rem;border:0;border-radius:12px;padding:13px 18px;background:#1b2a4a;color:#fff;width:100%;margin-top:6px}
 #share input{font:inherit;font-size:1.05rem;padding:10px;border-radius:10px;border:2px solid #d8cdb4;margin:4px 0;width:100%;box-sizing:border-box}
 .shbar{position:fixed;left:0;right:0;bottom:0;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:rgba(247,242,232,.96);border-top:1px solid #e6dcc6;z-index:50;text-align:center}
 .shbar button{font:inherit;font-weight:800;font-size:1.05rem;border:0;border-radius:14px;padding:13px 18px;background:#b4553a;color:#fff;width:100%;max-width:520px}</style>
 <script>(function(){const NM=${JSON.stringify(name)};const LINK=location.origin+'/family'+location.search;
-const MSG='Come join '+NM+'\u2019s Elder Link Daily family page! See what she\u2019s up to, send messages and photos, play games and video call: ';
+const MSG='Come join '+NM+'\u2019s Elder Link Daily page for family and friends! See what she\u2019s up to, send messages and photos, play games and video call: ';
 window.shShare=async()=>{if(navigator.share){try{await navigator.share({title:NM+'\u2019s family page',text:MSG,url:LINK});return}catch(e){if(e&&e.name==='AbortError')return}}
 location.href='sms:'+(/iPhone|iPad|Mac/.test(navigator.userAgent)?'&':'?')+'body='+encodeURIComponent(MSG+LINK)};
 window.shText=async()=>{const m=document.getElementById('shMsg');const b={from:shFrom.value,to:shTo.value,phone:shPh.value};
